@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreEleveRequest;
 use App\Http\Requests\UpdateEleveRequest;
+use App\Exceptions\NfcAssignmentException;
 use App\Models\Eleve;
 use App\Services\EleveService;
 use App\Services\SchoolSettingsService;
@@ -33,7 +34,7 @@ class EleveController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $query = Eleve::with('classe');
+        $query = Eleve::with(['classe', 'attributionsCartes.carte']);
 
         /*
          * Nettoyage des paramètres de recherche.
@@ -197,9 +198,16 @@ class EleveController extends Controller
      */
     public function store(StoreEleveRequest $request): JsonResponse
     {
-        $eleve = $this->eleveService->creer(
-            $request->validated()
-        );
+        try {
+            $eleve = $this->eleveService->creer(
+                $request->validated()
+            );
+        } catch (NfcAssignmentException $exception) {
+            return response()->json([
+                'success' => false,
+                'message' => $exception->getMessage(),
+            ], $exception->status());
+        }
 
         return response()->json([
             'success' => true,
@@ -214,7 +222,7 @@ class EleveController extends Controller
     public function update(UpdateEleveRequest $request, $id): JsonResponse
     {
 
-        $eleve = Eleve::with('classe')->find($id);
+        $eleve = Eleve::with(['classe', 'attributionsCartes.carte'])->find($id);
         if (!$eleve) {
             return response()->json([
                 'success' => false,
@@ -233,7 +241,7 @@ class EleveController extends Controller
     }
     public function show(string $id): JsonResponse
     {
-        $eleve = Eleve::find($id);
+        $eleve = Eleve::with(['classe', 'attributionsCartes.carte'])->find($id);
         if (!$eleve) {
             return response()->json([
                 'success' => false,

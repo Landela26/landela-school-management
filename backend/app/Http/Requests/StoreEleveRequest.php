@@ -12,9 +12,27 @@ class StoreEleveRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $uid = $this->input('nfc_uid');
+
+        if (is_string($uid)) {
+            $uid = preg_replace('/[^A-Za-z0-9]/', '', trim($uid)) ?? '';
+            $this->merge(['nfc_uid' => strtoupper($uid)]);
+        }
+    }
+
     public function rules(): array
     {
         return [
+            'nfc_uid' => [
+                'sometimes',
+                'nullable',
+                'string',
+                'min:8',
+                'max:255',
+                'regex:/\A[A-F0-9]+\z/',
+            ],
             'matricule' => [
                 'nullable',
                 'string',
@@ -75,6 +93,10 @@ class StoreEleveRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'nfc_uid.string' => 'L’identifiant NFC doit être une chaîne de caractères.',
+            'nfc_uid.min' => 'L’identifiant NFC doit contenir au moins 8 caractères hexadécimaux.',
+            'nfc_uid.max' => 'L’identifiant NFC ne peut pas dépasser 255 caractères.',
+            'nfc_uid.regex' => 'L’identifiant NFC est invalide. Utilisez uniquement des caractères hexadécimaux.',
             'matricule.string' => 'Le matricule doit être une chaîne de caractères.',
             'matricule.max' => 'Le matricule ne peut pas dépasser 50 caractères.',
             'matricule.unique' => 'Ce matricule est déjà utilisé par un autre élève.',
@@ -112,6 +134,7 @@ class StoreEleveRequest extends FormRequest
     public function attributes(): array
     {
         return [
+            'nfc_uid' => 'UID NFC',
             'matricule' => 'matricule',
             'nom' => 'nom',
             'postnom' => 'postnom',
