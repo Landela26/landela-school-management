@@ -511,6 +511,57 @@ Encodez le `uid` dans l’URL si nécessaire. Réponse `200` dans les deux cas :
 
 `data` vaut `true` uniquement si la carte est active et possède une attribution active à un élève actif; sinon `false`. Une carte invalide ne produit pas ici un code HTTP `404`.
 
+### `POST /nfc/assign`
+
+Réservée aux rôles `admin` et `super_admin`.
+
+Corps JSON :
+
+```json
+{
+  "student_id": 42,
+  "nfc_uid": "04A1B2C3D4E5"
+}
+```
+
+| Champ | Type | Obligatoire | Règles |
+| --- | --- | --- | --- |
+| `student_id` | entier | oui | Élève actif existant |
+| `nfc_uid` | string | oui | 8 à 255 caractères hexadécimaux |
+
+Les séparateurs sont retirés et les lettres sont converties en majuscules avant le traitement. Une carte déjà attribuée à un autre élève est rejetée.
+
+Réponse `201` pour une première attribution :
+
+```json
+{
+  "success": true,
+  "message": "Carte NFC attribuée avec succès.",
+  "data": {
+    "student_id": 42,
+    "nfc_uid": "04A1B2C3D4E5",
+    "replaced": false,
+    "attribution": {}
+  }
+}
+```
+
+Si l’élève possède déjà une carte différente, l’opération ferme l’attribution précédente avec `statut: inactif`, `date_fin` et le motif `Remplacement de carte NFC`, puis crée la nouvelle attribution. La réponse est `200` avec `replaced: true`.
+
+Envoyer le même UID pour le même élève est idempotent : réponse `200`, `replaced: false`, sans duplication d’attribution.
+
+Erreurs :
+
+- `401` : utilisateur non authentifié
+- `403` : utilisateur non administrateur
+- `404` : élève supprimé après la validation de la requête, avant l’attribution
+- `409` : UID valide d’une carte déjà attribuée à un autre élève
+- `422` : champs absents ou invalides, notamment si l’élève est inexistant ou déjà supprimé au moment de la validation
+
+Pour tester le conflit `409`, fournissez un UID valide (8 à 255 caractères hexadécimaux) correspondant à une carte déjà attribuée à un autre élève. Un UID absent, non défini ou invalide renvoie `422` et ne teste pas le conflit.
+
+Cette même règle d’attribution est appliquée lors de la création d’un élève via `POST /students` lorsque le champ facultatif `nfc_uid` est fourni.
+
 ### `POST /nfc/scan`
 
 Corps JSON :
@@ -639,6 +690,7 @@ Les tests feature existants les plus proches couvrent la suppression/restauratio
 | `GET`, `POST` | `/attendances` | Oui | Historique et pointage manuel |
 | `GET` | `/nfc/cards` | Oui | Liste des cartes |
 | `GET` | `/nfc/cards/{uid}/verify` | Oui | Vérification d’un badge |
+| `POST` | `/nfc/assign` | Oui + admin | Attribution ou remplacement d’une carte |
 | `POST` | `/nfc/scan` | Oui | Pointage NFC |
 | `GET`, `POST` | `/classes` | Oui | Liste et création de classes |
 | `GET`, `PUT`, `DELETE` | `/classes/{id}` | Oui | Détail, modification et suppression |
