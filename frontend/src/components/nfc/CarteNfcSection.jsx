@@ -35,8 +35,8 @@ function AttribuerModal({ open, onClose, eleve, currentUid: liveUid, onDone }) {
     if (clean === currentUid) { setError('Cette carte est déjà celle de l’élève.'); return }
     setSaving(true); setError('')
     try {
-      const res = await assignCard({ studentId: eleve.id_eleve, uid: clean, replace: Boolean(currentUid) })
-      onDone(clean, res?.message)
+      const res = await assignCard({ studentId: eleve.id_eleve, uid: clean })
+      onDone(clean, res)
     } catch (err) {
       setError(err.message || 'L’attribution a échoué.')
       setSaving(false)
@@ -99,9 +99,11 @@ export default function CarteNfcSection({ eleve, onAssigned }) {
   const [flash, setFlash] = useState('')
 
   const openModal = () => { setModalKey((k) => k + 1); setFlash(''); setOpen(true) }
-  const done = (newUid, message) => {
+  const done = (newUid, res) => {
     setOpen(false)
-    setFlash(uid ? 'La nouvelle carte est attribuée. L’ancienne ne permet plus de pointer.' : (message || 'La carte est attribuée. L’élève peut maintenant pointer avec.'))
+    setFlash(res?.data?.replaced
+      ? 'La nouvelle carte est attribuée. L’ancienne ne permet plus de pointer.'
+      : 'La carte est attribuée. L’élève peut maintenant pointer avec.')
     onAssigned(newUid)
   }
 

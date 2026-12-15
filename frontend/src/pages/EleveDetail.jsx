@@ -4,6 +4,7 @@ import { AlertCircle, ArrowLeft, ClipboardList, Cpu, Hand, Loader2, MapPin, Penc
 
 import Modal from '../components/ui/Modal'
 import CarteNfcSection from '../components/nfc/CarteNfcSection'
+import { withActiveCard } from '../utils/nfc'
 import useGracePeriod from '../hooks/useGracePeriod'
 import { deleteStudent, getStudent } from '../services/studentService'
 import { getClasses } from '../services/classeService'
@@ -192,7 +193,7 @@ export default function EleveDetail() {
       </div>
 
       {/* Carte NFC (F15) */}
-      <CarteNfcSection eleve={eleve} onAssigned={(uid) => setEleve((prev) => ({ ...prev, nfc_uid: uid }))} />
+      <CarteNfcSection eleve={eleve} onAssigned={(uid) => setEleve((prev) => withActiveCard(prev, uid))} />
 
       {/* Résumé présences */}
       <div className="mt-6 mb-3 flex items-center gap-2">

@@ -1,9 +1,23 @@
 // Identifiant (UID) d'une carte NFC : 4, 7 ou 10 octets, écrit en hexadécimal
 // majuscule sans séparateur (ex. 04A5BE3AC31D90), comme le renvoie le lecteur.
 
-/** UID de la carte attribuée à l'élève (champ `nfc_uid` du contrat F15), ou null. */
+/**
+ * UID de la carte active de l'élève, ou null.
+ * GET /students et GET /students/{id} renvoient `attributions_cartes`
+ * (historique complet) : seule l'attribution au statut « actif » compte.
+ */
 export function studentCardUid(eleve) {
-  return eleve?.nfc_uid || null
+  const active = (eleve?.attributions_cartes || []).find((a) => a.statut === 'actif' && a.carte?.uid)
+  return active?.carte.uid || null
+}
+
+/**
+ * Élève après attribution de `uid`, comme l'enregistre le back : la nouvelle
+ * attribution est active, les précédentes passent à « inactif ».
+ */
+export function withActiveCard(eleve, uid) {
+  const previous = (eleve?.attributions_cartes || []).map((a) => ({ ...a, statut: 'inactif' }))
+  return { ...eleve, attributions_cartes: [{ statut: 'actif', carte: { uid } }, ...previous] }
 }
 
 /** Nettoie une saisie : retire espaces, « : » et « - », passe en majuscules. */
@@ -18,6 +32,8 @@ export function normalizeUid(value) {
 export function validateUid(uid) {
   if (!uid) return 'Saisissez l’identifiant de la carte.'
   if (!/^[0-9A-F]+$/.test(uid)) return 'L’identifiant ne contient que des chiffres et des lettres de A à F.'
-  if (![8, 14, 20].includes(uid.length)) return 'L’identifiant doit compter 8, 14 ou 20 caractères.'
+  // Même règle que le back (AssignNfcCardRequest) : 8 à 255 caractères hexadécimaux.
+  if (uid.length < 8) return 'L’identifiant doit contenir au moins 8 caractères.'
+  if (uid.length > 255) return 'L’identifiant ne peut pas dépasser 255 caractères.'
   return null
 }
