@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { AlertCircle, ArrowLeft, ClipboardList, Cpu, Hand, Loader2, MapPin, Pencil, Trash2 } from 'lucide-react'
 
 import Modal from '../components/ui/Modal'
+import CarteNfcSection from '../components/nfc/CarteNfcSection'
 import useGracePeriod from '../hooks/useGracePeriod'
 import { deleteStudent, getStudent } from '../services/studentService'
 import { getClasses } from '../services/classeService'
@@ -189,6 +190,9 @@ export default function EleveDetail() {
           </div>
         </div>
       </div>
+
+      {/* Carte NFC (F15) */}
+      <CarteNfcSection eleve={eleve} onAssigned={(uid) => setEleve((prev) => ({ ...prev, nfc_uid: uid }))} />
 
       {/* Résumé présences */}
       <div className="mt-6 mb-3 flex items-center gap-2">
