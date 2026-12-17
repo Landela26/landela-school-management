@@ -56,7 +56,7 @@ function AttribuerModal({ open, onClose, eleve, currentUid: liveUid, onDone }) {
 
         <div className="space-y-1.5">
           <label htmlFor="nfc-uid" className="text-sm font-medium text-slate-700">Identifiant de la carte (UID)</label>
-          <input id="nfc-uid" ref={uidRef} value={uid} autoComplete="off" spellCheck={false} disabled={saving}
+          <input id="nfc-uid" ref={uidRef} value={uid} autoComplete="off" spellCheck={false} readOnly={saving}
             onChange={(e) => { setUid(e.target.value.toUpperCase()); setError('') }}
             placeholder="Ex. 04A5BE3AC31D90" aria-invalid={Boolean(error)} aria-describedby={error ? 'nfc-uid-err' : undefined}
             className={inputCls} />
@@ -119,11 +119,11 @@ export default function CarteNfcSection({ eleve, onAssigned }) {
       <div className="flex flex-col gap-4 rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between md:px-8">
         {uid ? (
           <>
-            <div className="flex items-center gap-4">
+            <div className="flex min-w-0 items-center gap-4">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-navy/10 text-navy"><Nfc size={20} /></div>
-              <div>
+              <div className="min-w-0">
                 <p className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-base font-semibold tracking-wide text-slate-900">{uid}</span>
+                  <span className="break-all font-mono text-base font-semibold tracking-wide text-slate-900">{uid}</span>
                   <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />Carte attribuée
                   </span>
@@ -138,9 +138,9 @@ export default function CarteNfcSection({ eleve, onAssigned }) {
           </>
         ) : (
           <>
-            <div className="flex items-center gap-4">
+            <div className="flex min-w-0 items-center gap-4">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-400"><Nfc size={20} /></div>
-              <div>
+              <div className="min-w-0">
                 <p className="text-sm font-medium text-slate-900">Aucune carte attribuée</p>
                 <p className="mt-0.5 text-sm text-slate-500">Sans carte, l’élève ne peut être pointé qu’à la main.</p>
               </div>
