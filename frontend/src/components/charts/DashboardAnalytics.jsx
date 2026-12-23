@@ -49,21 +49,22 @@ function Skeleton() {
 export default function DashboardAnalytics() {
   const [classes, setClasses] = useState([])
   const [eleves, setEleves] = useState([])
-  const [jour, setJour] = useState({ present: 0, retard: 0, absent: 0 })
+  const [pointages, setPointages] = useState({ date: localToday(), lignes: [] }) // pointages du jour
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   const load = useCallback(async () => {
     setLoading(true); setError('')
+    const date = localToday()
     try {
       const [clsRes, stuRes, attRes] = await Promise.all([
         getClasses(),
         getAllStudents(),
-        getAllAttendances({ date: localToday() }),
+        getAllAttendances({ date }),
       ])
       setClasses(clsRes?.data || [])
       setEleves(stuRes?.data || [])
-      setJour(countDay(attRes?.data || []))
+      setPointages({ date, lignes: attRes?.data || [] })
     } catch (err) {
       console.error('Erreur tableau de bord :', err)
       setError(apiErrorMessage(err, 'Impossible de charger le tableau de bord.'))
@@ -89,6 +90,7 @@ export default function DashboardAnalytics() {
     )
   }
 
+  const jour = countDay(pointages.lignes)
   const effectif = eleves.length
   const actifs = eleves.filter((e) => e.statut === 'actif').length
   const annees = [...new Set(classes.map((c) => c.annee_scolaire).filter(Boolean))]
@@ -115,7 +117,7 @@ export default function DashboardAnalytics() {
         </div>
       </Section>
 
-      <ClassesPointageChart classes={classes} eleves={eleves} showClassesLink />
+      <ClassesPointageChart classes={classes} eleves={eleves} pointages={pointages} showClassesLink />
     </div>
   )
 }
