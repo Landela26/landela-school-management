@@ -27,20 +27,22 @@ function AttribuerModal({ open, onClose, eleve, currentUid: liveUid, onDone }) {
     return () => clearTimeout(t)
   }, [open])
 
+  // Sélectionne le contenu du champ : le prochain scan le remplace au lieu de s'y ajouter.
+  const refuser = (message) => { setError(message); uidRef.current?.select() }
+
   const submit = async (e) => {
     e.preventDefault()
     const clean = normalizeUid(uid)
     const msg = validateUid(clean)
-    if (msg) { setError(msg); uidRef.current?.focus(); return }
-    if (clean === currentUid) { setError('Cette carte est déjà celle de l’élève.'); return }
+    if (msg) { refuser(msg); return }
+    if (clean === currentUid) { refuser('Cette carte est déjà celle de l’élève.'); return }
     setSaving(true); setError('')
     try {
       const res = await assignCard({ studentId: eleve.id_eleve, uid: clean })
       onDone(clean, res)
     } catch (err) {
-      setError(err.message || 'L’attribution a échoué.')
       setSaving(false)
-      uidRef.current?.select()
+      refuser(err.message || 'L’attribution a échoué.')
     }
   }
 
@@ -58,7 +60,7 @@ function AttribuerModal({ open, onClose, eleve, currentUid: liveUid, onDone }) {
           <label htmlFor="nfc-uid" className="text-sm font-medium text-slate-700">Identifiant de la carte (UID)</label>
           <input id="nfc-uid" ref={uidRef} value={uid} autoComplete="off" spellCheck={false} readOnly={saving}
             onChange={(e) => { setUid(e.target.value.toUpperCase()); setError('') }}
-            placeholder="Ex. 04A5BE3AC31D90" aria-invalid={Boolean(error)} aria-describedby={error ? 'nfc-uid-err' : undefined}
+            placeholder="Ex. 04AABBCCDDEE01" aria-invalid={Boolean(error)} aria-describedby={error ? 'nfc-uid-err' : undefined}
             className={inputCls} />
         </div>
 

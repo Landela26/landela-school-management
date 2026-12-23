@@ -19,11 +19,16 @@ const UNAVAILABLE = 'L’attribution des cartes n’est pas encore disponible su
  * - 405, ou 404 sans clé `success` : la route n'existe pas encore ;
  * - 422 : premier message de validation (identifiant invalide, élève inexistant…) ;
  * - 409 : carte déjà attribuée à un autre élève — message du back ;
- * - 403 : action réservée aux administrateurs.
+ * - 403 : action réservée aux administrateurs ;
+ * - 401 / 419 : session expirée ;
+ * - 5xx ou aucune réponse : panne ou serveur injoignable (jamais le détail technique).
  */
 function assignError(err) {
   const status = err.response?.status
   const data = err.response?.data || {}
+  if (!status) return new Error('Serveur injoignable. Vérifiez la connexion, puis réessayez.')
+  if (status === 401 || status === 419) return new Error('Votre session a expiré. Reconnectez-vous, puis réessayez.')
+  if (status >= 500) return new Error('Le serveur a rencontré une erreur. Réessayez dans un instant.')
   if (status === 405 || (status === 404 && !('success' in data))) return new Error(UNAVAILABLE)
   if (status === 422) {
     const first = Object.values(data.errors || {})[0]
