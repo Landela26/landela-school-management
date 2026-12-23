@@ -1,4 +1,5 @@
 import api from './api'
+import { fetchAllPages } from '../utils/fetchAll'
 
 /**
  * Liste paginée des élèves.
@@ -8,6 +9,11 @@ import api from './api'
 export async function getStudents(params = {}) {
   const response = await api.get('/students', { params })
   return response.data
+}
+
+/** Tous les élèves, page par page. Mêmes filtres que getStudents. */
+export function getAllStudents(params = {}) {
+  return fetchAllPages((p) => getStudents({ ...params, ...p }), { idKey: 'id_eleve' })
 }
 
 /** Crée un élève (FormData multipart pour la photo). */
@@ -64,13 +70,15 @@ export async function deleteStudent(id) {
 }
 
 /**
- * Élèves supprimés encore réintégrables. GET /students/deleted
+ * Tous les élèves supprimés encore réintégrables. GET /students/deleted
  * Chaque élève porte `deleted_at` (date de suppression).
  */
 export async function getDeletedStudents() {
   try {
-    const response = await api.get('/students/deleted')
-    return response.data
+    return await fetchAllPages(
+      (params) => api.get('/students/deleted', { params }).then((r) => r.data),
+      { idKey: 'id_eleve' },
+    )
   } catch (err) {
     throw f12Error(err, true)
   }

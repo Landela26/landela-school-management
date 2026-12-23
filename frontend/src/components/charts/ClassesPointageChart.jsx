@@ -3,44 +3,56 @@ import { useNavigate } from 'react-router-dom'
 import Chart from 'react-apexcharts'
 import { BarChart3, ChevronRight, Table2 } from 'lucide-react'
 
-import { getStudents } from '../../services/studentService'
-import { getAttendances } from '../../services/attendanceService'
+import { getAllStudents } from '../../services/studentService'
+import { getAllAttendances } from '../../services/attendanceService'
 import { INK, STATUTS, baseChart, localToday } from './chartTheme'
+import { apiErrorMessage } from '../../utils/apiError'
 import { latestPerStudent } from '../../utils/attendance'
 
-export default function ClassesPointageChart({ classes, showClassesLink = false }) {
+/** Nombre d'élèves par classe : { id_classe: nombre }. */
+function compterParClasse(eleves) {
+  const byClasse = {}
+  eleves.forEach((s) => {
+    const id = s.classe_id ?? s.classe?.id_classe
+    if (id != null) byClasse[id] = (byClasse[id] || 0) + 1
+  })
+  return byClasse
+}
+
+/** `eleves` : à fournir si la page les a déjà, sinon le graphique les charge. */
+export default function ClassesPointageChart({ classes, eleves, showClassesLink = false }) {
   const navigate = useNavigate()
   const [date, setDate] = useState(localToday())
-  const [effectifs, setEffectifs] = useState({})   // id_classe -> nb élèves
+  const [elevesCharges, setElevesCharges] = useState(null) // null : pas encore chargés
+  const [erreurEffectifs, setErreurEffectifs] = useState('')
+  const effectifs = useMemo(() => compterParClasse(eleves || elevesCharges || []), [eleves, elevesCharges])
   const [statsByClasse, setStatsByClasse] = useState({}) // nom_classe -> {present, retard, absent}
   const [loading, setLoading] = useState(true)     // 1er chargement : squelette
   const [refreshing, setRefreshing] = useState(false) // changement de date : on garde le rendu
   const [error, setError] = useState('')
   const [showTable, setShowTable] = useState(false)
 
-  // Effectifs : une seule fois.
+  // Effectifs : une seule fois, et seulement si la page ne les fournit pas.
+  const aCharger = !eleves
   useEffect(() => {
-    getStudents({ per_page: 1000 })
-      .then((res) => {
-        const byClasse = {}
-        ;(res?.data || []).forEach((s) => {
-          const id = s.classe_id ?? s.classe?.id_classe
-          if (id != null) byClasse[id] = (byClasse[id] || 0) + 1
-        })
-        setEffectifs(byClasse)
+    if (!aCharger) return
+    getAllStudents()
+      .then((res) => setElevesCharges(res.data))
+      .catch((err) => {
+        console.error('Erreur effectifs :', err)
+        setErreurEffectifs(apiErrorMessage(err, 'Impossible de charger les effectifs.'))
       })
-      .catch(() => setEffectifs({}))
-  }, [])
+  }, [aCharger])
 
   // Pointages de la date choisie.
   const loadAttendances = useCallback(async (d, first) => {
     if (first) setLoading(true); else setRefreshing(true)
     setError('')
     try {
-      const res = await getAttendances({ date: d, per_page: 100 })
+      const res = await getAllAttendances({ date: d })
       // Un statut par élève et par jour (le plus récent), y compris les élèves purgés (F13).
       const agg = {}
-      latestPerStudent(res?.data || []).forEach((a) => {
+      latestPerStudent(res.data).forEach((a) => {
         const k = a.classe_snapshot || '—'
         agg[k] = agg[k] || { present: 0, retard: 0, absent: 0 }
         if (agg[k][a.statut_presence] !== undefined) agg[k][a.statut_presence] += 1
@@ -48,7 +60,7 @@ export default function ClassesPointageChart({ classes, showClassesLink = false 
       setStatsByClasse(agg)
     } catch (err) {
       console.error('Erreur pointage par classe :', err)
-      setError(err.response?.data?.message || 'Impossible de charger le pointage.')
+      setError(apiErrorMessage(err, 'Impossible de charger le pointage.'))
     } finally {
       setLoading(false); setRefreshing(false)
     }
@@ -202,9 +214,9 @@ export default function ClassesPointageChart({ classes, showClassesLink = false 
       </div>
 
       <div className="px-3 pb-3 pt-2">
-        {error ? (
-          <p className="px-2 py-10 text-center text-sm text-rose-600">{error}</p>
-        ) : loading ? (
+        {error || erreurEffectifs ? (
+          <p className="px-2 py-10 text-center text-sm text-rose-600">{error || erreurEffectifs}</p>
+        ) : loading || (aCharger && !elevesCharges) ? (
           <div className="space-y-5 px-2 py-6" aria-hidden="true">
             {rows.map((r) => (
               <div key={r.id} className="flex items-center gap-4">

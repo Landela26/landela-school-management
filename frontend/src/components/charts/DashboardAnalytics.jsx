@@ -2,9 +2,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { AlertCircle, CheckCircle2, Clock, GraduationCap, RotateCw, School, TrendingUp, XCircle } from 'lucide-react'
 
 import { getClasses } from '../../services/classeService'
-import { getStudents } from '../../services/studentService'
-import { getAttendances } from '../../services/attendanceService'
+import { getAllStudents } from '../../services/studentService'
+import { getAllAttendances } from '../../services/attendanceService'
 import { BRAND, STATUTS, localToday } from './chartTheme'
+import { apiErrorMessage } from '../../utils/apiError'
 import { latestPerStudent } from '../../utils/attendance'
 import KpiTile from './KpiTile'
 import ClassesPointageChart from './ClassesPointageChart'
@@ -57,15 +58,15 @@ export default function DashboardAnalytics() {
     try {
       const [clsRes, stuRes, attRes] = await Promise.all([
         getClasses(),
-        getStudents({ per_page: 1000 }),
-        getAttendances({ date: localToday(), per_page: 100 }),
+        getAllStudents(),
+        getAllAttendances({ date: localToday() }),
       ])
       setClasses(clsRes?.data || [])
       setEleves(stuRes?.data || [])
       setJour(countDay(attRes?.data || []))
     } catch (err) {
       console.error('Erreur tableau de bord :', err)
-      setError(err.response?.data?.message || 'Impossible de charger le tableau de bord.')
+      setError(apiErrorMessage(err, 'Impossible de charger le tableau de bord.'))
     } finally {
       setLoading(false)
     }
@@ -114,7 +115,7 @@ export default function DashboardAnalytics() {
         </div>
       </Section>
 
-      <ClassesPointageChart classes={classes} showClassesLink />
+      <ClassesPointageChart classes={classes} eleves={eleves} showClassesLink />
     </div>
   )
 }
