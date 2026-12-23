@@ -126,3 +126,10 @@ test('fiche élève : si l’historique est trop long, la période prise en comp
   expect(await tuileStat('Retards')).toHaveTextContent('33')
   expect(requests.filter((r) => r.route === 'GET /attendances')).toHaveLength(10)
 })
+
+test('fiche élève : historique trop long sur un seul jour, on prévient au lieu d’annoncer zéro pointage', async () => {
+  const memeJour = Array.from({ length: 1100 }, (_, i) => pointage(i + 1, i === 0 ? 1 : i + 1000, 'present'))
+  fiche(memeJour)
+  expect(await screen.findByText(/historique incomplet/i)).toBeInTheDocument()
+  expect(screen.queryByText('Aucun pointage enregistré pour cet élève.')).not.toBeInTheDocument()
+})
