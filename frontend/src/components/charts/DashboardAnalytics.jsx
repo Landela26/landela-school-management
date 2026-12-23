@@ -2,9 +2,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { AlertCircle, CheckCircle2, Clock, GraduationCap, RotateCw, School, TrendingUp, XCircle } from 'lucide-react'
 
 import { getClasses } from '../../services/classeService'
-import { getStudents } from '../../services/studentService'
-import { getAttendances } from '../../services/attendanceService'
+import { getAllStudents } from '../../services/studentService'
+import { getAllAttendances } from '../../services/attendanceService'
 import { BRAND, STATUTS, localToday } from './chartTheme'
+import { apiErrorMessage } from '../../utils/apiError'
 import { latestPerStudent } from '../../utils/attendance'
 import KpiTile from './KpiTile'
 import ClassesPointageChart from './ClassesPointageChart'
@@ -48,24 +49,25 @@ function Skeleton() {
 export default function DashboardAnalytics() {
   const [classes, setClasses] = useState([])
   const [eleves, setEleves] = useState([])
-  const [jour, setJour] = useState({ present: 0, retard: 0, absent: 0 })
+  const [pointages, setPointages] = useState({ date: localToday(), lignes: [] }) // pointages du jour
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   const load = useCallback(async () => {
     setLoading(true); setError('')
+    const date = localToday()
     try {
       const [clsRes, stuRes, attRes] = await Promise.all([
         getClasses(),
-        getStudents({ per_page: 1000 }),
-        getAttendances({ date: localToday(), per_page: 100 }),
+        getAllStudents(),
+        getAllAttendances({ date }),
       ])
       setClasses(clsRes?.data || [])
       setEleves(stuRes?.data || [])
-      setJour(countDay(attRes?.data || []))
+      setPointages({ date, lignes: attRes?.data || [] })
     } catch (err) {
       console.error('Erreur tableau de bord :', err)
-      setError(err.response?.data?.message || 'Impossible de charger le tableau de bord.')
+      setError(apiErrorMessage(err, 'Impossible de charger le tableau de bord.'))
     } finally {
       setLoading(false)
     }
@@ -88,6 +90,7 @@ export default function DashboardAnalytics() {
     )
   }
 
+  const jour = countDay(pointages.lignes)
   const effectif = eleves.length
   const actifs = eleves.filter((e) => e.statut === 'actif').length
   const annees = [...new Set(classes.map((c) => c.annee_scolaire).filter(Boolean))]
@@ -114,7 +117,7 @@ export default function DashboardAnalytics() {
         </div>
       </Section>
 
-      <ClassesPointageChart classes={classes} showClassesLink />
+      <ClassesPointageChart classes={classes} eleves={eleves} pointages={pointages} showClassesLink />
     </div>
   )
 }
