@@ -6,6 +6,7 @@ import SuccessBanner from '../components/ui/SuccessBanner'
 import { getClasses } from '../services/classeService'
 import { getAllStudents } from '../services/studentService'
 import { apiErrorMessage } from '../utils/apiError'
+import { toDateInput } from '../utils/date'
 import { computeAge } from '../utils/studentValidation'
 import { studentCardUid } from '../utils/nfc'
 
@@ -130,7 +131,7 @@ export default function ClasseEleves() {
         ) : (
           <ul className="divide-y divide-slate-100">
             {filtered.map((e) => {
-              const age = computeAge(e.date_naissance ? new Date(e.date_naissance).toISOString().slice(0, 10) : null)
+              const age = computeAge(toDateInput(e.date_naissance))
               return (
                 <li key={e.id_eleve}>
                   <button type="button" onClick={() => navigate(`/eleves/eleve/${e.id_eleve}`)}

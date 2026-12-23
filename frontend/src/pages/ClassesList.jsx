@@ -2,7 +2,6 @@ import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   AlertCircle,
-  AlertTriangle,
   CheckCircle2,
   ClipboardCheck,
   Loader2,
@@ -18,11 +17,13 @@ import {
   getEnseignants,
   createClasse,
   updateClasse,
-  deleteClasse,
 } from "../services/classeService";
 // ApexCharts est lourd : chargé seulement quand la page Classes s'affiche.
 const ClassesPointageChart = lazy(() => import("../components/charts/ClassesPointageChart"));
 import Modal from "../components/ui/Modal";
+import SupprimerClasseModal from "../components/classes/SupprimerClasseModal";
+import { apiErrorMessage } from "../utils/apiError";
+import { normalizeText } from "../utils/text";
 
 const EMPTY_FORM = {
   code_classe: "",
@@ -92,7 +93,6 @@ export default function ClassesList() {
 
   // Suppression
   const [deleteTarget, setDeleteTarget] = useState(null);
-  const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -105,9 +105,7 @@ export default function ClassesList() {
     } catch (err) {
       console.error("Erreur chargement classes :", err);
       setError(
-        err.response?.data?.message ||
-          err.message ||
-          "Impossible de charger les classes.",
+        apiErrorMessage(err, "Impossible de charger les classes."),
       );
       setClasses([]);
     } finally {
@@ -166,6 +164,28 @@ export default function ClassesList() {
       errs.annee_scolaire = "L'année scolaire est obligatoire.";
     else if (!/^\d{4}-\d{4}$/.test(form.annee_scolaire.trim()))
       errs.annee_scolaire = "Format attendu : AAAA-AAAA (ex. 2025-2026).";
+    else {
+      const [debut, fin] = form.annee_scolaire.trim().split("-").map(Number);
+      if (fin !== debut + 1)
+        errs.annee_scolaire =
+          "Indiquez deux années qui se suivent (ex. 2025-2026).";
+    }
+
+    // Doublons : le back ne les refuse pas encore.
+    const autres = classes.filter((c) => c.id_classe !== editing?.id_classe);
+    const pareil = (a, b) => normalizeText(a) === normalizeText(b);
+    if (!errs.code_classe && autres.some((c) => pareil(c.code_classe, form.code_classe)))
+      errs.code_classe = "Ce code est déjà utilisé par une autre classe.";
+    if (
+      !errs.nom_classe &&
+      autres.some(
+        (c) =>
+          pareil(c.nom_classe, form.nom_classe) &&
+          pareil(c.annee_scolaire, form.annee_scolaire),
+      )
+    )
+      errs.nom_classe =
+        "Une autre classe porte déjà ce nom pour cette année scolaire.";
     if (!form.id_enseignant)
       errs.id_enseignant = "L'enseignant est obligatoire.";
     setFieldErrors(errs);
@@ -206,29 +226,12 @@ export default function ClassesList() {
           err.response?.data?.message || "Veuillez corriger les informations.",
         );
       } else {
-        setFormError("Une erreur est survenue. Veuillez réessayer.");
+        setFormError(
+          apiErrorMessage(err, "Une erreur est survenue. Veuillez réessayer."),
+        );
       }
     } finally {
       setSubmitting(false);
-    }
-  };
-
-  const doDelete = async () => {
-    if (!deleteTarget) return;
-    setDeleting(true);
-    try {
-      const res = await deleteClasse(deleteTarget.id_classe);
-      setDeleteTarget(null);
-      setSuccess(res?.message || "Classe supprimée.");
-      await load();
-    } catch (err) {
-      console.error("Erreur suppression classe :", err);
-      setError(
-        err.response?.data?.message || "Impossible de supprimer la classe.",
-      );
-      setDeleteTarget(null);
-    } finally {
-      setDeleting(false);
     }
   };
 
@@ -547,63 +550,17 @@ export default function ClassesList() {
       </Modal>
 
       {/* Modale confirmation suppression */}
-      <Modal
-        open={Boolean(deleteTarget)}
-        onClose={() => {
-          if (!deleting) setDeleteTarget(null);
-        }}
-        title="Supprimer la classe"
-        maxWidth="max-w-md"
-      >
-        <div className="p-5">
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600">
-              <AlertTriangle size={20} />
-            </div>
-            <div>
-              <p className="text-sm text-slate-700">
-                Voulez-vous vraiment supprimer la classe{" "}
-                <span className="font-semibold text-slate-900">
-                  {deleteTarget?.nom_classe}
-                </span>{" "}
-                ?
-              </p>
-              <p className="mt-2 text-xs leading-5 text-slate-500">
-                Elle ne pourra plus être assignée à un élève. Les élèves déjà
-                assignés conservent l'information.
-              </p>
-            </div>
-          </div>
-        </div>
-        <div className="flex flex-col-reverse gap-3 border-t border-slate-200 bg-slate-50 p-4 sm:flex-row sm:justify-end">
-          <button
-            type="button"
-            onClick={() => setDeleteTarget(null)}
-            disabled={deleting}
-            className="rounded-md border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
-          >
-            Annuler
-          </button>
-          <button
-            type="button"
-            onClick={doDelete}
-            disabled={deleting}
-            className="inline-flex items-center justify-center gap-2 rounded-md bg-rose-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-rose-700 active:scale-[0.98] disabled:opacity-60"
-          >
-            {deleting ? (
-              <>
-                <Loader2 size={16} className="animate-spin" />
-                Suppression…
-              </>
-            ) : (
-              <>
-                <Trash2 size={16} />
-                Supprimer
-              </>
-            )}
-          </button>
-        </div>
-      </Modal>
+      {deleteTarget && (
+        <SupprimerClasseModal
+          classe={deleteTarget}
+          onClose={() => setDeleteTarget(null)}
+          onDeleted={(message) => {
+            setDeleteTarget(null);
+            setSuccess(message);
+            load();
+          }}
+        />
+      )}
     </div>
   );
 }

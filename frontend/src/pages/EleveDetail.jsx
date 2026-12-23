@@ -6,10 +6,11 @@ import Modal from '../components/ui/Modal'
 import CarteNfcSection from '../components/nfc/CarteNfcSection'
 import { withActiveCard } from '../utils/nfc'
 import useGracePeriod from '../hooks/useGracePeriod'
-import { deleteStudent, getStudent } from '../services/studentService'
+import { deleteStudent, getStudent, photoUrl } from '../services/studentService'
 import { getClasses } from '../services/classeService'
 import { getAllAttendances } from '../services/attendanceService'
 import { apiErrorMessage } from '../utils/apiError'
+import { toDateInput } from '../utils/date'
 import { computeAge } from '../utils/studentValidation'
 
 const fmtDate = (iso) => {
@@ -58,6 +59,7 @@ export default function EleveDetail() {
   const [eleve, setEleve] = useState(null)
   const [classeNom, setClasseNom] = useState('—')
   const [history, setHistory] = useState([])
+  const [photoKo, setPhotoKo] = useState(false) // photo introuvable : on affiche les initiales
   const [depuis, setDepuis] = useState(null) // début de la période si l'historique est tronqué
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -90,6 +92,7 @@ export default function EleveDetail() {
       const student = res?.data || res
       if (!student) throw new Error('Élève introuvable.')
       setEleve(student)
+      setPhotoKo(false)
 
       // GET /students/{id} ne renvoie pas la relation classe : on la résout depuis classe_id.
       let nom = student.classe?.nom_classe || null
@@ -153,7 +156,7 @@ export default function EleveDetail() {
     )
   }
 
-  const age = computeAge(eleve.date_naissance ? new Date(eleve.date_naissance).toISOString().slice(0, 10) : null)
+  const age = computeAge(toDateInput(eleve.date_naissance))
   const present = history.filter((r) => r.statut_presence === 'present').length
   const retard = history.filter((r) => r.statut_presence === 'retard').length
   const absent = history.filter((r) => r.statut_presence === 'absent').length
@@ -171,8 +174,8 @@ export default function EleveDetail() {
       <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between md:p-8">
           <div className="flex items-center gap-4">
-            {eleve.photo ? (
-              <img src={eleve.photo} alt="" className="h-16 w-16 rounded-full object-cover" />
+            {eleve.photo && !photoKo ? (
+              <img src={photoUrl(eleve.photo)} onError={() => setPhotoKo(true)} alt="" className="h-16 w-16 rounded-full object-cover" />
             ) : (
               <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-navy/10 text-xl font-bold text-navy">{initials(eleve)}</div>
             )}

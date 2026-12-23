@@ -12,7 +12,7 @@ export function fakeServer(routes) {
   const requests = []
   api.defaults.adapter = async (config) => {
     const route = `${config.method.toUpperCase()} ${config.url}`
-    const body = config.data ? JSON.parse(config.data) : undefined
+    const body = config.data instanceof FormData ? Object.fromEntries(config.data) : config.data && JSON.parse(config.data)
     requests.push({ route, body, params: config.params })
     const handler = routes[route]
     if (!handler) throw new Error(`Route non prévue par le test : ${route}`)
