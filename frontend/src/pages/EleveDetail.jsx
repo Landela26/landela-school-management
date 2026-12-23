@@ -60,6 +60,7 @@ export default function EleveDetail() {
   const [classeNom, setClasseNom] = useState('—')
   const [history, setHistory] = useState([])
   const [photoKo, setPhotoKo] = useState(false) // photo introuvable : on affiche les initiales
+  const [tronque, setTronque] = useState(false) // tout l'historique n'a pas pu être chargé
   const [depuis, setDepuis] = useState(null) // début de la période si l'historique est tronqué
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -117,6 +118,7 @@ export default function EleveDetail() {
         pointages = pointages.filter((r) => jour(r) > dernier)
         debut = pointages.reduce((min, r) => (!min || jour(r) < min ? jour(r) : min), null)
       }
+      setTronque(!attRes.complet)
       setDepuis(debut)
       const rows = pointages.filter(
         (r) => String(r.id_eleve ?? r.eleve_id) === String(student.id_eleve),
@@ -218,7 +220,11 @@ export default function EleveDetail() {
       <div className="mt-6 mb-3 flex items-center gap-2">
         <ClipboardList size={18} className="text-slate-500" />
         <h2 className="font-display text-lg font-bold tracking-tight text-slate-900">Présences</h2>
-        {depuis && <span className="text-sm text-slate-500">Calculé depuis le {fmtDate(depuis)}</span>}
+        {tronque && (
+          <span className="text-sm text-slate-500">
+            {depuis ? `Calculé depuis le ${fmtDate(depuis)}` : 'Historique incomplet : trop de pointages à charger.'}
+          </span>
+        )}
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatTile label="Présents" value={present} tone="present" />
@@ -232,7 +238,7 @@ export default function EleveDetail() {
         {history.length === 0 ? (
           <div className="flex min-h-[180px] flex-col items-center justify-center px-6 text-center">
             <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400"><ClipboardList size={22} strokeWidth={1.6} /></div>
-            <p className="text-sm text-slate-500">Aucun pointage enregistré pour cet élève.</p>
+            <p className="text-sm text-slate-500">{tronque ? 'Aucun pointage trouvé dans la période chargée.' : 'Aucun pointage enregistré pour cet élève.'}</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
