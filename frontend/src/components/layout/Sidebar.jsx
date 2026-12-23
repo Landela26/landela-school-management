@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NavLink } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -24,6 +24,17 @@ const NAV_ITEMS = [
 function Sidebar({ ouvert = false, onClose }) {
   const { logout } = useAuth();
   const boutonFermer = useRef(null);
+  const [deconnexion, setDeconnexion] = useState("repos"); // 'repos' | 'en-cours' | 'echec'
+
+  const seDeconnecter = async () => {
+    setDeconnexion("en-cours");
+    try {
+      await logout();
+    } catch (err) {
+      console.error("Erreur déconnexion :", err);
+      setDeconnexion("echec");
+    }
+  };
 
   useEffect(() => {
     if (ouvert) boutonFermer.current?.focus();
@@ -99,9 +110,15 @@ function Sidebar({ ouvert = false, onClose }) {
       {/* Logout avec marge explicite au-dessus du bouton (mt-2) */}
       <div style={{ padding: "16px" }}>
         <div className="border-t border-white/10 pt-2">
+          {deconnexion === "echec" && (
+            <p role="alert" className="rounded-md bg-rose-600 !p-3 text-xs leading-5 text-white">
+              Déconnexion impossible : votre session est encore ouverte. Réessayez avant de quitter ce poste.
+            </p>
+          )}
           <button
             type="button"
-            onClick={logout}
+            onClick={seDeconnecter}
+            disabled={deconnexion === "en-cours"}
             style={{ 
               width: "100%", 
               boxSizing: "border-box", 
