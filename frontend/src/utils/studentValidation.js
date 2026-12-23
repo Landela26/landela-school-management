@@ -24,6 +24,16 @@ export function computeAge(isoDate) {
   return age
 }
 
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+
+/** Valide la photo choisie. @returns {string|null} message d'erreur, ou null si valide. */
+export function validatePhoto(file) {
+  if (!file) return null
+  if (!PHOTO_TYPES.includes(file.type)) return 'Choisissez une image JPG, PNG ou WEBP.'
+  if (file.size > 2 * 1024 * 1024) return 'La photo ne doit pas dépasser 2 Mo.'
+  return null
+}
+
 /**
  * Valide la date de naissance d'un élève.
  * @returns {string|null} message d'erreur, ou null si valide.

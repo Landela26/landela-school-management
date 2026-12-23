@@ -1,4 +1,6 @@
 import api from './api'
+import { fetchAllPages } from '../utils/fetchAll'
+import { normalizeText } from '../utils/text'
 
 /**
  * Liste paginée des élèves.
@@ -8,6 +10,25 @@ import api from './api'
 export async function getStudents(params = {}) {
   const response = await api.get('/students', { params })
   return response.data
+}
+
+/** Tous les élèves, page par page. Mêmes filtres que getStudents. */
+export function getAllStudents(params = {}) {
+  return fetchAllPages((p) => getStudents({ ...params, ...p }), { idKey: 'id_eleve' })
+}
+
+/** Élève actif avec le même nom, postnom, prénom et la même date de naissance, ou undefined. */
+export async function findDuplicateStudent({ nom, postnom, prenom, dateNaissance }) {
+  const cle = (e) => [e.nom, e.postnom, e.prenom].map(normalizeText).join('|')
+  const { data } = await getAllStudents({ dateNaissance })
+  return data.find((e) => cle(e) === cle({ nom, postnom, prenom }))
+}
+
+/** Adresse de la photo : le back renvoie un chemin relatif à son dossier public `storage`. */
+export function photoUrl(photo) {
+  if (!photo) return null
+  if (/^https?:\/\//.test(photo)) return photo
+  return `${api.defaults.baseURL.replace(/\/api\/?$/, '')}/storage/${photo.replace(/^\/?(storage\/)?/, '')}`
 }
 
 /** Crée un élève (FormData multipart pour la photo). */
@@ -64,13 +85,15 @@ export async function deleteStudent(id) {
 }
 
 /**
- * Élèves supprimés encore réintégrables. GET /students/deleted
+ * Tous les élèves supprimés encore réintégrables. GET /students/deleted
  * Chaque élève porte `deleted_at` (date de suppression).
  */
 export async function getDeletedStudents() {
   try {
-    const response = await api.get('/students/deleted')
-    return response.data
+    return await fetchAllPages(
+      (params) => api.get('/students/deleted', { params }).then((r) => r.data),
+      { idKey: 'id_eleve' },
+    )
   } catch (err) {
     throw f12Error(err, true)
   }
