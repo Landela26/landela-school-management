@@ -3,10 +3,13 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { AlertCircle, ArrowLeft, ClipboardList, Cpu, Hand, Loader2, MapPin, Pencil, Trash2 } from 'lucide-react'
 
 import Modal from '../components/ui/Modal'
+import CarteNfcSection from '../components/nfc/CarteNfcSection'
+import { withActiveCard } from '../utils/nfc'
 import useGracePeriod from '../hooks/useGracePeriod'
 import { deleteStudent, getStudent } from '../services/studentService'
 import { getClasses } from '../services/classeService'
-import { getAttendances } from '../services/attendanceService'
+import { getAllAttendances } from '../services/attendanceService'
+import { apiErrorMessage } from '../utils/apiError'
 import { computeAge } from '../utils/studentValidation'
 
 const fmtDate = (iso) => {
@@ -17,6 +20,9 @@ const fmtHeure = (iso) => {
   const d = new Date(iso)
   return Number.isNaN(d.getTime()) ? '—' : d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
 }
+// 10 pages de 100 : environ un mois de pointages pour une classe de 30 élèves.
+const MAX_PAGES = 10
+
 const initials = (e) => ((e?.nom?.[0] || '') + (e?.prenom?.[0] || '')).toUpperCase() || '?'
 
 function StatutBadge({ statut }) {
@@ -52,6 +58,8 @@ export default function EleveDetail() {
   const [eleve, setEleve] = useState(null)
   const [classeNom, setClasseNom] = useState('—')
   const [history, setHistory] = useState([])
+  const [tronque, setTronque] = useState(false) // tout l'historique n'a pas pu être chargé
+  const [depuis, setDepuis] = useState(null) // début de la période si l'historique est tronqué
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -92,19 +100,31 @@ export default function EleveDetail() {
       }
       setClasseNom(nom || '—')
 
-      // Historique : on filtre par classe (supporté par l'API) puis par élève côté client.
-      // per_page plafonné à 100 côté back (IndexAttendanceRequest).
-      const params = { per_page: 100 }
+      // Historique : le back ne filtre pas encore par `id_eleve`. On charge donc les
+      // pointages de la classe (du plus récent au plus ancien), dans une limite
+      // raisonnable, puis on filtre ici. Dès que le back lira `id_eleve`, tout tiendra.
+      const params = { id_eleve: student.id_eleve }
       if (student.classe_id) params.class_id = student.classe_id
-      const attRes = await getAttendances(params)
-      const rows = (attRes?.data || []).filter(
+      const attRes = await getAllAttendances(params, { maxPages: MAX_PAGES })
+      const jour = (r) => r.date_heure.slice(0, 10)
+      let pointages = attRes.data
+      let debut = null
+      if (!attRes.complet) {
+        // Le jour le plus ancien est peut-être coupé : on l'écarte et on annonce la période.
+        const dernier = pointages.reduce((min, r) => (jour(r) < min ? jour(r) : min), jour(pointages[0]))
+        pointages = pointages.filter((r) => jour(r) > dernier)
+        debut = pointages.reduce((min, r) => (!min || jour(r) < min ? jour(r) : min), null)
+      }
+      setTronque(!attRes.complet)
+      setDepuis(debut)
+      const rows = pointages.filter(
         (r) => String(r.id_eleve ?? r.eleve_id) === String(student.id_eleve),
       )
       rows.sort((a, b) => new Date(b.date_heure) - new Date(a.date_heure))
       setHistory(rows)
     } catch (err) {
       console.error('Erreur chargement fiche élève :', err)
-      setError(err.response?.data?.message || err.message || 'Impossible de charger la fiche de l’élève.')
+      setError(apiErrorMessage(err, 'Impossible de charger la fiche de l’élève.'))
     } finally {
       setLoading(false)
     }
@@ -190,10 +210,18 @@ export default function EleveDetail() {
         </div>
       </div>
 
+      {/* Carte NFC (F15) */}
+      <CarteNfcSection eleve={eleve} onAssigned={(uid) => setEleve((prev) => withActiveCard(prev, uid))} />
+
       {/* Résumé présences */}
       <div className="mt-6 mb-3 flex items-center gap-2">
         <ClipboardList size={18} className="text-slate-500" />
         <h2 className="font-display text-lg font-bold tracking-tight text-slate-900">Présences</h2>
+        {tronque && (
+          <span className="text-sm text-slate-500">
+            {depuis ? `Calculé depuis le ${fmtDate(depuis)}` : 'Historique incomplet : trop de pointages à charger.'}
+          </span>
+        )}
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatTile label="Présents" value={present} tone="present" />
@@ -207,7 +235,7 @@ export default function EleveDetail() {
         {history.length === 0 ? (
           <div className="flex min-h-[180px] flex-col items-center justify-center px-6 text-center">
             <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400"><ClipboardList size={22} strokeWidth={1.6} /></div>
-            <p className="text-sm text-slate-500">Aucun pointage enregistré pour cet élève.</p>
+            <p className="text-sm text-slate-500">{tronque ? 'Aucun pointage trouvé dans la période chargée.' : 'Aucun pointage enregistré pour cet élève.'}</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
