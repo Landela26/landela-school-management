@@ -23,11 +23,7 @@ export const INK = {
   axis: '#e2e8f0',
 }
 
-const pad = (n) => String(n).padStart(2, '0')
-
-/** Date locale yyyy-mm-dd (évite le décalage UTC autour de minuit). */
-export const toLocalISO = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-export const localToday = () => toLocalISO(new Date())
+export { localToday, toLocalISO } from '../../utils/date'
 
 export const isSchoolDay = (d) => d.getDay() !== 0 && d.getDay() !== 6
 

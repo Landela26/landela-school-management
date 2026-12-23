@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { AlertCircle, CheckCircle2, Clock, History, Loader2, Users, XCircle } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Clock, History, Info, Loader2, Users, XCircle } from 'lucide-react'
 
 import { getClasses } from '../services/classeService'
-import { getRoster, createAttendance } from '../services/attendanceService'
+import { createAttendance, getDayStatuses, getRoster } from '../services/attendanceService'
+import { apiErrorMessage } from '../utils/apiError'
+import { localToday } from '../utils/date'
 
-const today = () => new Date().toISOString().slice(0, 10)
 const fullName = (e) => [e.nom, e.postnom, e.prenom].filter(Boolean).join(' ')
 const initials = (e) => ((e.nom?.[0] || '') + (e.prenom?.[0] || '')).toUpperCase() || '?'
 
@@ -21,61 +22,77 @@ export default function PointagePage() {
 
   const [classesList, setClassesList] = useState([])
   const [classe, setClasse] = useState(searchParams.get('classe') || '')
-  const [date, setDate] = useState(today())
+  const [date, setDate] = useState(localToday())
 
-  const [roster, setRoster] = useState([])
-  const [loadingRoster, setLoadingRoster] = useState(false)
-  const [rosterError, setRosterError] = useState('')
-  // état par élève : { statut, status: 'idle'|'saving'|'saved'|'locked'|'error', error }
+  // Résultat du dernier chargement, valable seulement pour la demande `cle` affichée.
+  const [essai, setEssai] = useState(0)
+  const cle = classe ? `${classe}|${date}|${essai}` : null
+  const [charge, setCharge] = useState({ cle: null, eleves: [], error: '' })
+  const loadingRoster = charge.cle !== cle
+  const roster = classe && !loadingRoster ? charge.eleves : []
+  const rosterError = loadingRoster ? '' : charge.error
+  // état par élève : { statut, status: 'idle'|'saving'|'saved'|'locked'|'error', note, error }
+  // `statut` vient toujours du serveur une fois le pointage enregistré.
   const [rows, setRows] = useState({})
+  // Demande en cours : une réponse arrivée après un changement de classe ou de date est ignorée.
+  const cleCourante = useRef(null)
+
+  // Le serveur enregistre toujours à la date du jour : les autres dates sont en lecture seule.
+  const [aujourdhui, setAujourdhui] = useState(localToday())
+  const lectureSeule = date !== aujourdhui
 
   useEffect(() => {
     getClasses().then((r) => setClassesList(r?.data || [])).catch(() => setClassesList([]))
   }, [])
 
-  const loadRoster = useCallback(async () => {
-    if (!classe) { setRoster([]); setRows({}); return }
-    setLoadingRoster(true); setRosterError('')
-    try {
-      const res = await getRoster({ classe, date })
-      const eleves = res?.data || []
-      setRoster(eleves)
-      const initial = {}
-      eleves.forEach((e) => {
-        initial[e.id_eleve] = e.statut_actuel
-          ? { statut: e.statut_actuel, status: 'locked' }
-          : { statut: null, status: 'idle' }
-      })
-      setRows(initial)
-    } catch (err) {
-      console.error('Erreur roster :', err)
-      setRosterError(err.response?.data?.message || err.message || 'Impossible de charger la liste des élèves.')
-      setRoster([])
-    } finally {
-      setLoadingRoster(false)
+  useEffect(() => {
+    cleCourante.current = cle
+    if (!cle) return
+    const terminer = (eleves, error) => {
+      if (cleCourante.current !== cle) return
+      setRows(Object.fromEntries(eleves.map((e) => [
+        e.id_eleve,
+        e.statut_actuel ? { statut: e.statut_actuel, status: 'locked' } : { statut: null, status: 'idle' },
+      ])))
+      setCharge({ cle, eleves, error })
     }
-  }, [classe, date])
-
-  useEffect(() => { loadRoster() }, [loadRoster])
+    getRoster({ classe, date })
+      .then((res) => terminer(res?.data || [], ''))
+      .catch((err) => {
+        console.error('Erreur roster :', err)
+        terminer([], apiErrorMessage(err, 'Impossible de charger la liste des élèves.'))
+      })
+  }, [cle, classe, date])
 
   const mark = async (eleve, statut) => {
     const id = eleve.id_eleve
-    if (rows[id]?.status === 'locked' || rows[id]?.status === 'saving') return
-    setRows((p) => ({ ...p, [id]: { statut, status: 'saving' } }))
+    if (['locked', 'saving', 'saved'].includes(rows[id]?.status)) return
+    // Page restée ouverte après minuit : ne rien enregistrer sur le mauvais jour.
+    if (date !== localToday()) { setAujourdhui(localToday()); return }
+
+    const setRow = (row) => {
+      if (cleCourante.current === cle) setRows((p) => ({ ...p, [id]: row }))
+    }
+    setRow({ statut, status: 'saving' })
     try {
-      await createAttendance({
+      const res = await createAttendance({
         id_eleve: id,
         statut,
         date,
         nom_eleve_snapshot: fullName(eleve),
         classe_snapshot: classe,
       })
-      setRows((p) => ({ ...p, [id]: { statut, status: 'saved' } }))
+      // Après l'heure limite, le serveur transforme « présent » en « retard ».
+      const enregistre = res?.data?.statut_presence || statut
+      const note = statut === 'present' && enregistre === 'retard' ? 'Enregistré en retard' : 'Enregistré'
+      setRow({ statut: enregistre, status: 'saved', note })
     } catch (err) {
       if (err.response?.status === 409) {
-        setRows((p) => ({ ...p, [id]: { statut, status: 'locked', error: 'Déjà pointé aujourd’hui' } }))
+        // Déjà pointé (ex. par le lecteur) : on affiche ce qui est enregistré, pas ce qui a été cliqué.
+        const statuts = await getDayStatuses({ classe, date }).catch(() => ({}))
+        setRow({ statut: statuts[id] || null, status: 'locked' })
       } else {
-        setRows((p) => ({ ...p, [id]: { statut, status: 'error', error: err.response?.data?.message || 'Échec de l’enregistrement.' } }))
+        setRow({ statut: null, status: 'error', error: apiErrorMessage(err, 'Échec de l’enregistrement.') })
       }
     }
   }
@@ -108,15 +125,22 @@ export default function PointagePage() {
         </div>
         <div className="flex flex-col gap-1.5">
           <label htmlFor="p-date" className="text-xs font-medium text-slate-500">Date</label>
-          <input id="p-date" type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)}
+          <input id="p-date" type="date" value={date} max={aujourdhui} onChange={(e) => e.target.value && setDate(e.target.value)}
             className="rounded-md border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-navy focus:ring-2 focus:ring-navy/10" />
         </div>
         {classe && roster.length > 0 && (
           <div className="rounded-md bg-slate-50 px-3 py-2.5 text-sm text-slate-600">
-            <span className="font-semibold text-slate-900 tabular-nums">{pointesCount}</span> / {roster.length} pointé{roster.length > 1 ? 's' : ''}
+            <span className="font-semibold text-slate-900 tabular-nums">{pointesCount}</span> / {roster.length} pointé{pointesCount > 1 ? 's' : ''}
           </div>
         )}
       </div>
+
+      {lectureSeule && (
+        <p role="status" className="mb-5 flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+          <Info size={16} className="mt-0.5 shrink-0 text-navy" />
+          Consultation seule : le pointage se fait uniquement pour la date du jour.
+        </p>
+      )}
 
       {/* Roster */}
       <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
@@ -130,7 +154,7 @@ export default function PointagePage() {
           <div className="flex min-h-[280px] flex-col items-center justify-center px-6 text-center">
             <AlertCircle className="mb-4 h-11 w-11 text-rose-500" />
             <p className="mb-6 max-w-sm text-sm leading-6 text-slate-500">{rosterError}</p>
-            <button onClick={loadRoster} className="rounded-md bg-navy px-4 py-2.5 text-sm font-medium text-white transition hover:bg-navy-dark">Réessayer</button>
+            <button onClick={() => setEssai((n) => n + 1)} className="rounded-md bg-navy px-4 py-2.5 text-sm font-medium text-white transition hover:bg-navy-dark">Réessayer</button>
           </div>
         ) : loadingRoster ? (
           <div className="divide-y divide-slate-100">
@@ -162,20 +186,21 @@ export default function PointagePage() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
                     {/* Feedback immédiat */}
-                    <div className="min-w-[92px] text-right text-xs">
+                    <div className="text-xs empty:hidden sm:min-w-[92px] sm:max-w-[220px] sm:text-right sm:empty:block" aria-live="polite">
+                      {st.status === 'idle' && lectureSeule && <span className="text-slate-500">Non pointé</span>}
                       {st.status === 'saving' && <span className="inline-flex items-center gap-1 text-slate-500"><Loader2 size={13} className="animate-spin" />Enreg.…</span>}
-                      {st.status === 'saved' && <span className="inline-flex items-center gap-1 font-medium text-emerald-600"><CheckCircle2 size={14} />Enregistré</span>}
+                      {st.status === 'saved' && <span className="inline-flex items-center gap-1 font-medium text-emerald-600"><CheckCircle2 size={14} />{st.note}</span>}
                       {st.status === 'locked' && <span className="inline-flex items-center gap-1 font-medium text-slate-500"><CheckCircle2 size={14} />Déjà pointé</span>}
-                      {st.status === 'error' && <span className="inline-flex items-center gap-1 font-medium text-rose-600" title={st.error}><AlertCircle size={14} />Erreur</span>}
+                      {st.status === 'error' && <span className="inline-flex items-center gap-1 font-medium text-rose-600"><AlertCircle size={14} className="shrink-0" />{st.error}</span>}
                     </div>
 
                     {/* Boutons statut */}
                     <div className="flex items-center gap-1.5">
                       {STATUTS.map((s) => {
                         const active = st.statut === s.value
-                        const disabled = st.status === 'saving' || st.status === 'locked'
+                        const disabled = lectureSeule || ['saving', 'saved', 'locked'].includes(st.status)
                         const Icon = s.icon
                         return (
                           <button key={s.value} type="button" onClick={() => mark(e, s.value)} disabled={disabled}

@@ -439,15 +439,6 @@
 
   font-size: 0.78rem;
   font-weight: 600;
-
-  text-decoration: none;
-
-  transition: color 0.2s ease;
-}
-
-.forgot-password:hover {
-  color: var(--color-navy-light);
-  text-decoration: underline;
 }
 
 .neumorphic-input:-webkit-autofill,

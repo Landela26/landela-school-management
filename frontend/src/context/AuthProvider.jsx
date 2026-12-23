@@ -40,12 +40,19 @@ export function AuthProvider({ children }) {
     return response
   }
 
+  /**
+   * Quitte l'application seulement si la session est bien fermée côté serveur
+   * (ou l'était déjà : 401). Sinon l'erreur remonte : afficher la page de
+   * connexion ferait croire que le poste peut être laissé à quelqu'un d'autre.
+   */
   const logout = async () => {
     try {
       await logoutService()
-    } finally {
-      setUser(null)
+    } catch (error) {
+      if (error.response?.status !== 401) throw error
     }
+
+    setUser(null)
   }
 
   const value = {

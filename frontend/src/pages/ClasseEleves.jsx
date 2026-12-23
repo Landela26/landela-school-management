@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
-import { AlertCircle, ArrowLeft, ChevronRight, Plus, Search, Users } from 'lucide-react'
+import { AlertCircle, ArrowLeft, ChevronRight, Nfc, Plus, Search, Users } from 'lucide-react'
 
 import SuccessBanner from '../components/ui/SuccessBanner'
 import { getClasses } from '../services/classeService'
-import { getStudents } from '../services/studentService'
+import { getAllStudents } from '../services/studentService'
+import { apiErrorMessage } from '../utils/apiError'
+import { toDateInput } from '../utils/date'
 import { computeAge } from '../utils/studentValidation'
+import { studentCardUid } from '../utils/nfc'
 
 const initials = (e) => ((e.nom?.[0] || '') + (e.prenom?.[0] || '')).toUpperCase() || '?'
 
@@ -32,7 +35,8 @@ export default function ClasseEleves() {
     try {
       const [clsRes, stuRes] = await Promise.all([
         getClasses(),
-        getStudents({ per_page: 1000 }),
+        // `classe_id` : ignoré par le back pour l'instant, d'où le filtre ci-dessous.
+        getAllStudents({ classe_id: classeId }),
       ])
       const cls = (clsRes?.data || []).find((c) => String(c.id_classe) === String(classeId)) || null
       const mine = (stuRes?.data || []).filter(
@@ -42,7 +46,7 @@ export default function ClasseEleves() {
       setEleves(mine)
     } catch (err) {
       console.error('Erreur chargement élèves de la classe :', err)
-      setError(err.response?.data?.message || 'Impossible de charger les élèves de la classe.')
+      setError(apiErrorMessage(err, 'Impossible de charger les élèves de la classe.'))
     } finally {
       setLoading(false)
     }
@@ -127,7 +131,7 @@ export default function ClasseEleves() {
         ) : (
           <ul className="divide-y divide-slate-100">
             {filtered.map((e) => {
-              const age = computeAge(e.date_naissance ? new Date(e.date_naissance).toISOString().slice(0, 10) : null)
+              const age = computeAge(toDateInput(e.date_naissance))
               return (
                 <li key={e.id_eleve}>
                   <button type="button" onClick={() => navigate(`/eleves/eleve/${e.id_eleve}`)}
@@ -139,6 +143,13 @@ export default function ClasseEleves() {
                         {e.sexe === 'M' ? 'Masculin' : e.sexe === 'F' ? 'Féminin' : '—'}{age != null ? ` • ${age} ans` : ''}
                       </p>
                     </div>
+                    {studentCardUid(e) ? (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-navy/10 px-2 py-0.5 text-xs font-medium text-navy">
+                        <Nfc size={12} />Carte
+                      </span>
+                    ) : (
+                      <span className="shrink-0 text-xs text-slate-400">Sans carte</span>
+                    )}
                     <ChevronRight size={18} className="shrink-0 text-slate-300" />
                   </button>
                 </li>
