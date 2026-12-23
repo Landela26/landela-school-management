@@ -4,6 +4,7 @@ import { AlertCircle, ChevronLeft, ChevronRight, ClipboardCheck, Cpu, Hand, Plus
 
 import { getAttendances } from '../services/attendanceService'
 import { getClasses } from '../services/classeService'
+import { apiErrorMessage } from '../utils/apiError'
 
 const PER_PAGE = 10
 
@@ -93,7 +94,7 @@ export default function PresencesList() {
       setPagination(res.pagination || null)
     } catch (err) {
       console.error('Erreur historique pointages :', err)
-      setError(err.response?.data?.message || err.message || 'Impossible de charger l’historique des pointages.')
+      setError(apiErrorMessage(err, 'Impossible de charger l’historique des pointages.'))
       setRows([]); setPagination(null)
     } finally {
       setLoading(false)

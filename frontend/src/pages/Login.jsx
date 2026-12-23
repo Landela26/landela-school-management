@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
+import { apiErrorMessage } from "../utils/apiError";
 import logo from "../assets/logo-landela.png";
 import "./Login.css";
 
@@ -110,7 +111,10 @@ function Login() {
         }));
       } else {
         setErrors({
-          general: "Une erreur est survenue. Veuillez réessayer.",
+          general: apiErrorMessage(
+            error,
+            "Une erreur est survenue. Veuillez réessayer.",
+          ),
         });
       }
     } finally {
@@ -232,9 +236,10 @@ function Login() {
 
             {/* MOT DE PASSE OUBLIÉ */}
             <div className="forgot-password-container">
-              <Link to="/forgot-password" className="forgot-password">
-                Mot de passe oublié ?
-              </Link>
+              {/* Pas encore de réinitialisation côté serveur. */}
+              <p className="forgot-password">
+                Mot de passe oublié ? Contactez l’administrateur.
+              </p>
             </div>
 
             {/* MESSAGE GLOBAL */}

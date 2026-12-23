@@ -190,7 +190,7 @@ export default function ClassesPointageChart({ classes, eleves, showClassesLink 
         <div>
           <h2 className="font-display text-lg font-bold tracking-tight text-slate-900">Pointage par classe</h2>
           <p className="mt-0.5 text-sm text-slate-500">
-            <span className="font-semibold text-slate-900">{totalPointes}</span> / {totalEff} élève{totalEff > 1 ? 's' : ''} pointé{totalPointes > 1 ? 's' : ''}
+            <span className="font-semibold text-slate-900">{totalPointes}</span> / {totalEff} élève{totalEff > 1 ? 's' : ''} pointé{totalEff > 1 ? 's' : ''}
             {' · '}Cliquez sur une classe pour la pointer.
           </p>
         </div>

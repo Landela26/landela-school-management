@@ -186,9 +186,9 @@ export default function PointagePage() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
                     {/* Feedback immédiat */}
-                    <div className="min-w-[92px] max-w-[220px] text-right text-xs" aria-live="polite">
+                    <div className="text-xs empty:hidden sm:min-w-[92px] sm:max-w-[220px] sm:text-right sm:empty:block" aria-live="polite">
                       {st.status === 'idle' && lectureSeule && <span className="text-slate-500">Non pointé</span>}
                       {st.status === 'saving' && <span className="inline-flex items-center gap-1 text-slate-500"><Loader2 size={13} className="animate-spin" />Enreg.…</span>}
                       {st.status === 'saved' && <span className="inline-flex items-center gap-1 font-medium text-emerald-600"><CheckCircle2 size={14} />{st.note}</span>}

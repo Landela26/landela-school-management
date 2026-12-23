@@ -1,4 +1,5 @@
 import api from './api'
+import { MessageError } from '../utils/apiError'
 import { fetchAllPages } from '../utils/fetchAll'
 import { normalizeText } from '../utils/text'
 
@@ -69,7 +70,7 @@ function f12Error(err, isList = false) {
   const data = err.response?.data || {}
   const routeMissing = status === 405 || (status === 404 && (isList || !('success' in data)))
   if (routeMissing) {
-    return new Error('La suppression des élèves n’est pas encore disponible sur le serveur.')
+    return new MessageError('La suppression des élèves n’est pas encore disponible sur le serveur.')
   }
   return err
 }

@@ -80,7 +80,7 @@ export default function EleveDetail() {
         state: { flash: `${nomComplet} a été retiré de la liste des élèves.` },
       })
     } catch (err) {
-      setDeleteError(err.response?.data?.message || err.message || 'La suppression a échoué.')
+      setDeleteError(apiErrorMessage(err, 'La suppression a échoué.'))
       setDeleting(false)
     }
   }

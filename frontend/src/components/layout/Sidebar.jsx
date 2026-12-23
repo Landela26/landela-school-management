@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { NavLink } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -6,6 +7,7 @@ import {
   ClipboardCheck,
   Settings,
   LogOut,
+  X,
 } from "lucide-react";
 import logo from "../../assets/logo-landela.png";
 import { useAuth } from "../../context/useAuth";
@@ -18,13 +20,24 @@ const NAV_ITEMS = [
   { to: "/parametres", label: "Paramètres", icon: Settings },
 ];
 
-function Sidebar() {
+/** `ouvert` et `onClose` ne servent que sur petit écran, où le menu est un tiroir. */
+function Sidebar({ ouvert = false, onClose }) {
   const { logout } = useAuth();
+  const boutonFermer = useRef(null);
+
+  useEffect(() => {
+    if (ouvert) boutonFermer.current?.focus();
+  }, [ouvert]);
 
   return (
-    <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col bg-navy text-white">
+    <aside
+      id="menu-principal"
+      className={`fixed inset-y-0 left-0 z-40 flex h-screen w-64 max-w-[85vw] shrink-0 flex-col bg-navy text-white transition-transform duration-200 ease-out motion-reduce:transition-none lg:visible lg:static lg:translate-x-0 ${
+        ouvert ? "visible translate-x-0" : "invisible -translate-x-full"
+      }`}
+    >
       {/* Header / Logo */}
-      <div className="flex h-16 items-center" style={{ paddingLeft: "24px", paddingRight: "24px" }}>
+      <div className="flex h-16 items-center justify-between" style={{ paddingLeft: "24px", paddingRight: "24px" }}>
         <div className="flex items-center gap-3">
           <img
             src={logo}
@@ -35,6 +48,15 @@ function Sidebar() {
             LANDELA
           </span>
         </div>
+        <button
+          ref={boutonFermer}
+          type="button"
+          onClick={onClose}
+          aria-label="Fermer le menu"
+          className="flex h-9 w-9 items-center justify-center rounded-md text-white/70 transition hover:bg-white/10 hover:text-white lg:hidden"
+        >
+          <X size={20} />
+        </button>
       </div>
 
       {/* Navigation */}
@@ -46,6 +68,7 @@ function Sidebar() {
           <NavLink
             key={to}
             to={to}
+            onClick={onClose}
             style={{ width: "100%", boxSizing: "border-box", paddingLeft: "16px", paddingRight: "16px" }}
             className={({ isActive }) =>
               `group flex h-11 items-center gap-3.5 rounded-md text-sm font-medium transition-all duration-150 ${
