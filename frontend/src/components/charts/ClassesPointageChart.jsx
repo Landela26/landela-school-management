@@ -4,7 +4,8 @@ import Chart from 'react-apexcharts'
 import { BarChart3, ChevronRight, Table2 } from 'lucide-react'
 
 import { getAllStudents } from '../../services/studentService'
-import { getAllAttendances } from '../../services/attendanceService'
+import { getDayAttendances, getDayAttendancesIfChanged } from '../../services/attendanceService'
+import useActualisation from '../../hooks/useActualisation'
 import { INK, STATUTS, baseChart, localToday } from './chartTheme'
 import { apiErrorMessage } from '../../utils/apiError'
 import { latestPerStudent } from '../../utils/attendance'
@@ -33,16 +34,20 @@ function compterStatuts(lignes) {
 
 /**
  * `eleves` et `pointages` ({ date, lignes }) : à fournir si la page les a déjà,
- * sinon le graphique les charge.
+ * sinon le graphique les charge. La page qui fournit `pointages` les tient à jour.
  */
 export default function ClassesPointageChart({ classes, eleves, pointages, showClassesLink = false }) {
   const navigate = useNavigate()
-  const [date, setDate] = useState(pointages?.date || localToday())
+  const [dateChoisie, setDate] = useState(null) // null : jour en cours
+  const date = dateChoisie ?? pointages?.date ?? localToday()
   const [elevesCharges, setElevesCharges] = useState(null) // null : pas encore chargés
   const [erreurEffectifs, setErreurEffectifs] = useState('')
   const effectifs = useMemo(() => compterParClasse(eleves || elevesCharges || []), [eleves, elevesCharges])
-  // Dernier chargement terminé. Tant que `charge.date` n'est pas la date choisie, un autre est en cours.
-  const [charge, setCharge] = useState({ date: pointages?.date ?? null, lignes: pointages?.lignes ?? null, error: '' })
+  // Dernier chargement fait ici. Les pointages fournis par la page passent toujours avant.
+  const [chargeIci, setCharge] = useState({ date: null, lignes: pointages?.lignes ?? null, error: '' })
+  const fournis = pointages?.date === date
+  // Tant que `charge.date` n'est pas la date choisie, un chargement est en cours.
+  const charge = fournis ? { date, lignes: pointages.lignes, error: '' } : chargeIci
   const statsByClasse = useMemo(() => compterStatuts(charge.lignes || []), [charge.lignes])
   const [showTable, setShowTable] = useState(false)
 
@@ -66,14 +71,20 @@ export default function ClassesPointageChart({ classes, eleves, pointages, showC
   useEffect(() => {
     if (charge.date === date) return undefined
     let actif = true
-    getAllAttendances({ date })
-      .then((res) => { if (actif) setCharge({ date, lignes: res.data, error: '' }) })
+    getDayAttendances(date)
+      .then((jour) => { if (actif) setCharge({ ...jour, error: '' }) })
       .catch((err) => {
         console.error('Erreur pointage par classe :', err)
         if (actif) setCharge({ date, lignes: null, error: apiErrorMessage(err, 'Impossible de charger le pointage.') })
       })
     return () => { actif = false }
   }, [date, charge.date])
+
+  // Le jour même, le graphique suit les nouveaux pointages.
+  useActualisation(async () => {
+    const jour = await getDayAttendancesIfChanged(charge, date)
+    if (jour) setCharge((c) => (c.date === date ? { ...jour, error: '' } : c))
+  }, !fournis && !refreshing && !error && date === localToday())
 
   // Lignes du graphique / du tableau.
   const rows = useMemo(() => (classes || []).map((c) => {

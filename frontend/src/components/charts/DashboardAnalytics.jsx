@@ -3,7 +3,8 @@ import { AlertCircle, CheckCircle2, Clock, GraduationCap, RotateCw, School, Tren
 
 import { getClasses } from '../../services/classeService'
 import { getAllStudents } from '../../services/studentService'
-import { getAllAttendances } from '../../services/attendanceService'
+import { getDayAttendances, getDayAttendancesIfChanged } from '../../services/attendanceService'
+import useActualisation from '../../hooks/useActualisation'
 import { BRAND, STATUTS, localToday } from './chartTheme'
 import { apiErrorMessage } from '../../utils/apiError'
 import { latestPerStudent } from '../../utils/attendance'
@@ -49,22 +50,21 @@ function Skeleton() {
 export default function DashboardAnalytics() {
   const [classes, setClasses] = useState([])
   const [eleves, setEleves] = useState([])
-  const [pointages, setPointages] = useState({ date: localToday(), lignes: [] }) // pointages du jour
+  const [pointages, setPointages] = useState({ date: localToday(), lignes: [], total: 0 }) // pointages du jour
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   const load = useCallback(async () => {
     setLoading(true); setError('')
-    const date = localToday()
     try {
       const [clsRes, stuRes, attRes] = await Promise.all([
         getClasses(),
         getAllStudents(),
-        getAllAttendances({ date }),
+        getDayAttendances(localToday()),
       ])
       setClasses(clsRes?.data || [])
       setEleves(stuRes?.data || [])
-      setPointages({ date, lignes: attRes?.data || [] })
+      setPointages(attRes)
     } catch (err) {
       console.error('Erreur tableau de bord :', err)
       setError(apiErrorMessage(err, 'Impossible de charger le tableau de bord.'))
@@ -74,6 +74,12 @@ export default function DashboardAnalytics() {
   }, [])
 
   useEffect(() => { load() }, [load])
+
+  // Les tuiles et le graphique suivent les pointages du jour.
+  useActualisation(async () => {
+    const nouveaux = await getDayAttendancesIfChanged(pointages, localToday())
+    if (nouveaux) setPointages(nouveaux)
+  }, !loading && !error)
 
   if (loading) return <Skeleton />
 

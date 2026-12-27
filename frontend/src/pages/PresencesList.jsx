@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AlertCircle, ChevronLeft, ChevronRight, ClipboardCheck, Cpu, Hand, Plus, X } from 'lucide-react'
 
 import { getAttendances } from '../services/attendanceService'
 import { getClasses } from '../services/classeService'
+import useActualisation from '../hooks/useActualisation'
 import { apiErrorMessage } from '../utils/apiError'
 
 const PER_PAGE = 10
@@ -81,13 +82,19 @@ export default function PresencesList() {
 
   useEffect(() => { setPage(1) }, [date, classe, statut])
 
+  const params = useMemo(() => ({
+    page,
+    per_page: PER_PAGE,
+    ...(date && { date }),
+    ...(classe && { classe }),
+    ...(statut && { statut }),
+  }), [page, date, classe, statut])
+  const chargement = useRef(0) // numéro du dernier chargement demandé
+
   const load = useCallback(async () => {
+    chargement.current += 1
     setLoading(true); setError('')
     try {
-      const params = { page, per_page: PER_PAGE }
-      if (date) params.date = date
-      if (classe) params.classe = classe
-      if (statut) params.statut = statut
       const res = await getAttendances(params)
       if (!res?.success) throw new Error(res?.message || 'Réponse inattendue.')
       setRows(res.data || [])
@@ -99,9 +106,18 @@ export default function PresencesList() {
     } finally {
       setLoading(false)
     }
-  }, [page, date, classe, statut])
+  }, [params])
 
   useEffect(() => { load() }, [load])
+
+  // Nouveaux pointages : première page seulement, pour ne pas décaler les lignes qu'on est en train de lire.
+  useActualisation(async () => {
+    const numero = chargement.current
+    const res = await getAttendances(params)
+    if (!res?.success || numero !== chargement.current) return
+    setRows(res.data || [])
+    setPagination(res.pagination || null)
+  }, page === 1 && !loading && !error)
 
   const hasFilters = Boolean(date || classe || statut)
   const total = pagination?.total ?? 0
