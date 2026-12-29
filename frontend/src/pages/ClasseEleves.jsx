@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
-import { AlertCircle, ArrowLeft, ChevronRight, Plus, Search, Users } from 'lucide-react'
+import { AlertCircle, ArrowLeft, ChevronRight, Nfc, Plus, Search, Users } from 'lucide-react'
 
 import SuccessBanner from '../components/ui/SuccessBanner'
 import { getClasses } from '../services/classeService'
 import { getStudents } from '../services/studentService'
 import { computeAge } from '../utils/studentValidation'
+import { studentCardUid } from '../utils/nfc'
 
 const initials = (e) => ((e.nom?.[0] || '') + (e.prenom?.[0] || '')).toUpperCase() || '?'
 
@@ -139,6 +140,13 @@ export default function ClasseEleves() {
                         {e.sexe === 'M' ? 'Masculin' : e.sexe === 'F' ? 'Féminin' : '—'}{age != null ? ` • ${age} ans` : ''}
                       </p>
                     </div>
+                    {studentCardUid(e) ? (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-navy/10 px-2 py-0.5 text-xs font-medium text-navy">
+                        <Nfc size={12} />Carte
+                      </span>
+                    ) : (
+                      <span className="shrink-0 text-xs text-slate-400">Sans carte</span>
+                    )}
                     <ChevronRight size={18} className="shrink-0 text-slate-300" />
                   </button>
                 </li>
