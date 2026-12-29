@@ -13,6 +13,11 @@ class Eleve extends Model
 {
     use HasFactory, SoftDeletes;
 
+    /** Âge accepté : de la maternelle à 100 ans (mêmes bornes que le front). */
+    public const AGE_MINIMUM = 4;
+
+    public const AGE_MAXIMUM = 100;
+
     protected $table = 'eleves';
 
     protected $primaryKey = 'id_eleve';

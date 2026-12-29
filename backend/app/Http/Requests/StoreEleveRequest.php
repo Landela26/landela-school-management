@@ -2,12 +2,20 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\ValidatesEleve;
 use App\Models\CarteNfc;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class StoreEleveRequest extends FormRequest
 {
+    use ValidatesEleve;
+
+    public function after(): array
+    {
+        return [fn($validator) => $this->verifierLeDoublon($validator)];
+    }
+
     public function authorize(): bool
     {
         return true;
@@ -40,12 +48,7 @@ class StoreEleveRequest extends FormRequest
                 'max:50',
                 Rule::unique('eleves', 'matricule'),
             ],
-            'classe_id' => [
-                'sometimes',
-                'nullable',
-                'integer',
-                Rule::exists('classes', 'id_classe'),
-            ],
+            'classe_id' => $this->regleClasse(),
             'nom' => [
                 'required',
                 'string',
@@ -69,11 +72,7 @@ class StoreEleveRequest extends FormRequest
                 Rule::in(['M', 'F']),
             ],
 
-            'dateNaissance' => [
-                'required',
-                'date',
-                'before:today',
-            ],
+            'dateNaissance' => $this->reglesDateNaissance(),
 
             'adresse' => [
                 'required',
@@ -94,6 +93,7 @@ class StoreEleveRequest extends FormRequest
     public function messages(): array
     {
         return [
+            ...$this->messagesDateNaissance(),
             'nfc_uid.string' => 'L’identifiant NFC doit être une chaîne de caractères.',
             'nfc_uid.min' => 'L’identifiant NFC doit contenir au moins 8 caractères hexadécimaux.',
             'nfc_uid.max' => 'L’identifiant NFC ne peut pas dépasser 36 caractères.',
@@ -118,9 +118,6 @@ class StoreEleveRequest extends FormRequest
             'sexe.required' => 'Le sexe est obligatoire.',
             'sexe.in' => 'Le sexe doit être M ou F.',
 
-            'dateNaissance.required' => 'La date de naissance est obligatoire.',
-            'dateNaissance.date' => 'La date de naissance doit être une date valide.',
-            'dateNaissance.before' => 'La date de naissance doit être antérieure à aujourd’hui.',
 
             'adresse.required' => 'L’adresse est obligatoire.',
             'adresse.string' => 'L’adresse doit être une chaîne de caractères.',

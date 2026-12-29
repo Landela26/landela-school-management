@@ -8,6 +8,7 @@ use App\Http\Controllers\EleveController;
 use App\Http\Controllers\PersonnelController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Middleware\EnsureAccountIsActive;
+use App\Http\Middleware\EnsureAdministrator;
 use App\Http\Middleware\ThrottleLogin;
 use Illuminate\Support\Facades\Route;
 
@@ -24,11 +25,11 @@ Route::middleware(['auth:sanctum', EnsureAccountIsActive::class])->group(functio
 
     //eleve route
     Route::get('/students', [EleveController::class, 'index']);
-    Route::post('/students', [EleveController::class, 'store']);
+    Route::post('/students', [EleveController::class, 'store'])->middleware(EnsureAdministrator::class);
     Route::get('/students/deleted', [EleveController::class, 'deleted']);
     Route::delete('/students/{id}', [EleveController::class, 'destroy']);
     Route::post('/students/{id}/restore', [EleveController::class, 'restore']);
-    Route::put('/students/{id}', [EleveController::class, 'update']);
+    Route::put('/students/{id}', [EleveController::class, 'update'])->middleware(EnsureAdministrator::class);
     Route::get('/students/{id}', [EleveController::class, 'show']);
 
     //attendance routes
@@ -40,11 +41,11 @@ Route::middleware(['auth:sanctum', EnsureAccountIsActive::class])->group(functio
     Route::post('/nfc/scan', [AttendanceController::class, 'scannerBadgeNfc']);
 
     //classe route
-    Route::post('/classes', [ClasseController::class, 'store']);
+    Route::post('/classes', [ClasseController::class, 'store'])->middleware(EnsureAdministrator::class);
     Route::get('/classes', [ClasseController::class, 'index']);
     Route::get('/classes/{id}', [ClasseController::class, 'show']);
-    Route::put('/classes/{id}', [ClasseController::class, 'update']);
-    Route::delete('/classes/{id}', [ClasseController::class, 'destroy']);
+    Route::put('/classes/{id}', [ClasseController::class, 'update'])->middleware(EnsureAdministrator::class);
+    Route::delete('/classes/{id}', [ClasseController::class, 'destroy'])->middleware(EnsureAdministrator::class);
 
     //personnel route
     Route::get('/personnels', [PersonnelController::class, 'index']);

@@ -197,6 +197,10 @@ Réponse `200` :
 
 ## 4. Élèves
 
+L’ajout et la modification sont réservés aux rôles `admin` et `super_admin`, comme la création, la modification et la suppression des classes (`403` sinon).
+
+Un élève avec le même `nom`, `postnom`, `prenom` et la même date de naissance est refusé (`422` sur `nom`), sans tenir compte de la casse, des accents ni des espaces.
+
 Toutes les routes élèves exigent une authentification. Les opérations F12 de suppression, liste des supprimés et restauration sont en plus réservées aux rôles `admin` et `super_admin`.
 
 ### Champs d’un élève
@@ -205,13 +209,13 @@ Les noms de champs du corps d’écriture et ceux du modèle en réponse diffèr
 
 | Champ de requête | Type | Règles |
 | --- | --- | --- |
-| `matricule` | string ou `null` | Facultatif, maximum 50 caractères, unique parmi les élèves non supprimés |
-| `classe_id` | entier ou `null` | Facultatif; la classe doit exister |
+| `matricule` | string ou `null` | Facultatif, maximum 50 caractères, unique (élèves de la corbeille compris) |
+| `classe_id` | entier ou `null` | Facultatif; la classe doit exister et ne pas être supprimée |
 | `nom` | string | Obligatoire, maximum 255 caractères |
 | `postnom` | string | Obligatoire, maximum 255 caractères |
 | `prenom` | string | Obligatoire, maximum 50 caractères |
 | `sexe` | string | Obligatoire, `M` ou `F` |
-| `dateNaissance` | date | Obligatoire, antérieure à aujourd’hui |
+| `dateNaissance` | date | Obligatoire, `AAAA-MM-JJ`, âge de 4 à 100 ans |
 | `adresse` | string | Obligatoire, maximum 255 caractères |
 | `photo` | fichier image | Facultatif, JPG/JPEG/PNG/WEBP, maximum 2 Mo |
 
