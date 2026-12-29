@@ -2,11 +2,23 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\ValidatesClasse;
+use App\Models\Classe;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class UpdateClasseRequest extends FormRequest
 {
+    use ValidatesClasse;
+
+    public function after(): array
+    {
+        return [
+            $this->verifierLesAnnees(...),
+            fn($validator) => $this->verifierLesDoublons($validator, Classe::find($this->route('id'))),
+        ];
+    }
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -41,7 +53,7 @@ class UpdateClasseRequest extends FormRequest
                 'sometimes',
                 'nullable',
                 'integer',
-                Rule::exists('classes', 'id_classe'),
+                Rule::exists('classes', 'id_classe')->whereNull('deleted_at'),
                 Rule::notIn([$classeId]),
             ],
             'statut' => [

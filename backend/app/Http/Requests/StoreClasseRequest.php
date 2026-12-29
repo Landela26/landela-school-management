@@ -2,11 +2,22 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\ValidatesClasse;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class StoreClasseRequest extends FormRequest
 {
+    use ValidatesClasse;
+
+    public function after(): array
+    {
+        return [
+            $this->verifierLesAnnees(...),
+            fn($validator) => $this->verifierLesDoublons($validator),
+        ];
+    }
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -36,7 +47,7 @@ class StoreClasseRequest extends FormRequest
             'id_classe_parent' => [
                 'nullable',
                 'integer',
-                Rule::exists('classes', 'id_classe'),
+                Rule::exists('classes', 'id_classe')->whereNull('deleted_at'),
             ],
         ];
     }

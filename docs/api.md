@@ -336,6 +336,13 @@ Les réponses complètes, les codes `404`, `409`, `410`, la pagination et le dé
 
 ## 5. Classes
 
+### Règles des classes
+
+- `code_classe` doit être unique, sans tenir compte de la casse, des accents ni des espaces. Le couple `nom_classe` + `annee_scolaire` aussi. Doublon : `422` avec l’erreur sur le champ.
+- `annee_scolaire` : deux années qui se suivent (`2025-2026`).
+- Les classes supprimées sont ignorées : leur code peut être réutilisé.
+- `DELETE /classes/{id}` d’une classe qui a des élèves : `409`, `"Cette classe a encore N élève(s). Changez-les de classe avant de la supprimer."`. Les élèves de la corbeille ne bloquent pas ; ils sont retirés de la classe.
+
 Toutes les routes exigent une authentification. Aucun contrôle de rôle particulier n’est fait dans ces contrôleurs.
 
 ### Champs de création

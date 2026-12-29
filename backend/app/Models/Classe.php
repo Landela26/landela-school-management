@@ -73,6 +73,18 @@ class Classe extends Model
     }
 
     /**
+     * Élèves de la classe (hors corbeille).
+     */
+    public function eleves(): HasMany
+    {
+        return $this->hasMany(
+            Eleve::class,
+            'classe_id',
+            'id_classe'
+        );
+    }
+
+    /**
      * Inscriptions.
      */
     public function inscriptions(): HasMany
