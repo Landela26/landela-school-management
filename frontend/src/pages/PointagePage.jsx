@@ -4,6 +4,7 @@ import { AlertCircle, CheckCircle2, Clock, History, Info, Loader2, Users, XCircl
 
 import { getClasses } from '../services/classeService'
 import { createAttendance, getDayStatuses, getRoster } from '../services/attendanceService'
+import useActualisation from '../hooks/useActualisation'
 import { apiErrorMessage } from '../utils/apiError'
 import { localToday } from '../utils/date'
 
@@ -63,6 +64,20 @@ export default function PointagePage() {
         terminer([], apiErrorMessage(err, 'Impossible de charger la liste des élèves.'))
       })
   }, [cle, classe, date])
+
+  // Cartes posées sur le lecteur pendant que la page est ouverte. Une ligne en cours
+  // d'enregistrement, ou enregistrée ici, n'est pas modifiée.
+  useActualisation(async () => {
+    const statuts = await getDayStatuses({ classe, date })
+    if (cleCourante.current !== cle) return
+    setRows((p) => {
+      const nouveaux = Object.entries(statuts).filter(([id, statut]) => (
+        ['idle', 'error'].includes(p[id]?.status) || (p[id]?.status === 'locked' && p[id].statut !== statut)
+      ))
+      if (nouveaux.length === 0) return p
+      return { ...p, ...Object.fromEntries(nouveaux.map(([id, statut]) => [id, { statut, status: 'locked' }])) }
+    })
+  }, !lectureSeule && roster.length > 0)
 
   const mark = async (eleve, statut) => {
     const id = eleve.id_eleve

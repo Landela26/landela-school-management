@@ -160,3 +160,20 @@ export async function getAttendances(params = {}) {
 export function getAllAttendances(params = {}, { maxPages } = {}) {
   return fetchAllPages((p) => getAttendances({ ...params, ...p }), { idKey: 'id_presence', maxPages })
 }
+
+/** Tous les pointages d'une journée : { date, lignes, total }. */
+export async function getDayAttendances(date) {
+  const res = await getAllAttendances({ date })
+  return { date, lignes: res.data, total: res.pagination?.total ?? res.data.length }
+}
+
+/**
+ * Pointages de `date` s'il y en a de nouveaux depuis `connu` ({ date, total }), sinon null.
+ * Une seule ligne est demandée pour connaître le total : la liste complète n'est
+ * rechargée que si ce total a changé.
+ */
+export async function getDayAttendancesIfChanged(connu, date) {
+  const res = await getAttendances({ date, page: 1, per_page: 1 })
+  if (connu.date === date && connu.total === res.pagination?.total) return null
+  return getDayAttendances(date)
+}
