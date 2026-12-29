@@ -65,7 +65,8 @@ return [
     |
     */
 
-    'timezone' => 'UTC',
+    // Fuseau de l'école : heure limite, « aujourd'hui » et dates de l'historique.
+    'timezone' => env('APP_TIMEZONE', 'Africa/Kinshasa'),
 
     /*
     |--------------------------------------------------------------------------

@@ -43,7 +43,7 @@ class Eleve extends Model
     }
 
     protected $casts = [
-        'date_naissance' => 'date',
+        'date_naissance' => 'date:Y-m-d',
         'date_creation' => 'datetime',
         'deleted_at' => 'datetime',
     ];

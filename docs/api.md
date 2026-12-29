@@ -288,7 +288,7 @@ Réponse `201` :
     "postnom": "Test",
     "prenom": "Amina",
     "sexe": "F",
-    "date_naissance": "2014-05-12T00:00:00.000000Z",
+    "date_naissance": "2014-05-12",
     "adresse": "Kinshasa",
     "photo": null,
     "statut": "actif",
@@ -616,7 +616,7 @@ Avant validation, les caractères non alphanumériques (par exemple espaces, `-`
         "postnom": "Test",
         "prenom": "Amina",
         "sexe": "F",
-        "date_naissance": "2014-05-12T00:00:00.000000Z",
+        "date_naissance": "2014-05-12",
         "adresse": "Kinshasa",
         "photo": null,
         "statut": "actif",
@@ -740,6 +740,8 @@ Réponse `200` :
 ```
 
 Valeurs par défaut : `late_after` depuis `ATTENDANCE_LATE_AFTER` (défaut `08:00`) et `student_deletion_delay_days` à `30`.
+
+L’heure limite, la date du jour et les champs `date` et `heure` de l’historique suivent le fuseau de l’école : variable `APP_TIMEZONE`, par défaut `Africa/Kinshasa`. Les champs date-heure ISO indiquent leur fuseau. `date_naissance` est une date simple (`AAAA-MM-JJ`). Le délai de suppression va de `1` à `3650` jours.
 
 ### `PUT /settings`
 
