@@ -10,6 +10,9 @@ class CarteNfc extends Model
 {
     use HasFactory;
 
+    /** Longueur de la colonne `uid` (char(36)). */
+    public const UID_MAX_LENGTH = 36;
+
     protected $table = 'cartes_nfc';
 
     public $timestamps = false;

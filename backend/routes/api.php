@@ -38,6 +38,7 @@ Route::middleware([StartSession::class])->group(function () {
     Route::middleware('auth:sanctum')->post('/attendances', [AttendanceController::class, 'enregistrerPointageManuel']);
     Route::middleware('auth:sanctum')->get('/nfc/cards', [AttendanceController::class, 'listerCartesNfc']);
     Route::middleware('auth:sanctum')->get('/nfc/cards/{uid}/verify', [AttendanceController::class, 'verifierCarteNfc']);
+    Route::middleware('auth:sanctum')->post('/nfc/assign', [AttendanceController::class, 'assignerCarteNfc']);
     Route::middleware('auth:sanctum')->post('/nfc/scan', [AttendanceController::class, 'scannerBadgeNfc']);
 
     //classe route

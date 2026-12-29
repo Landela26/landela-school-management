@@ -6,12 +6,64 @@ use App\Exceptions\AttendanceAlreadyRecordedException;
 use App\Http\Requests\IndexAttendanceRequest;
 use App\Http\Requests\StoreAttendanceRequest;
 use App\Http\Requests\StoreNfcScanRequest;
+use App\Http\Requests\AssignNfcCardRequest;
+use App\Exceptions\NfcAssignmentException;
 use App\Services\AttendanceService;
+use App\Services\NfcAssignmentService;
 use Illuminate\Http\JsonResponse;
 
 class AttendanceController extends Controller
 {
-    public function __construct(private readonly AttendanceService $attendanceService) {}
+    public function __construct(
+        private readonly AttendanceService $attendanceService,
+        private readonly NfcAssignmentService $nfcAssignmentService
+    ) {}
+
+    public function assignerCarteNfc(AssignNfcCardRequest $request): JsonResponse
+    {
+        if ($response = $this->authorizeAdministrator($request)) {
+            return $response;
+        }
+
+        try {
+            $result = $this->nfcAssignmentService->assign(
+                $request->integer('student_id'),
+                $request->string('nfc_uid')->toString()
+            );
+        } catch (NfcAssignmentException $exception) {
+            return response()->json([
+                'success' => false,
+                'message' => $exception->getMessage(),
+            ], $exception->status());
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => $result['replaced']
+                ? 'Carte NFC remplacée avec succès.'
+                : ($result['status'] === 200
+                    ? 'Cette carte NFC est déjà attribuée à cet élève.'
+                    : 'Carte NFC attribuée avec succès.'),
+            'data' => [
+                'student_id' => $result['attribution']->id_eleve,
+                'nfc_uid' => $result['attribution']->carte->uid,
+                'replaced' => $result['replaced'],
+                'attribution' => $result['attribution'],
+            ],
+        ], $result['status']);
+    }
+
+    private function authorizeAdministrator(AssignNfcCardRequest $request): ?JsonResponse
+    {
+        if (in_array($request->user()?->role, ['admin', 'super_admin'], true)) {
+            return null;
+        }
+
+        return response()->json([
+            'success' => false,
+            'message' => 'Accès réservé aux administrateurs.',
+        ], 403);
+    }
 
     public function historique(IndexAttendanceRequest $request): JsonResponse
     {

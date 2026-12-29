@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\DB;
 
 class EleveService
 {
+    public function __construct(private readonly NfcAssignmentService $nfcAssignmentService) {}
+
     /**
      * Créer un nouvel élève.
      */
@@ -23,7 +25,7 @@ class EleveService
                 $photo = $this->stockerPhoto($donnees['photo']);
             }
 
-            return Eleve::create([
+            $eleve = Eleve::create([
                 'matricule' => $donnees['matricule'] ?? null,
                 'classe_id' => $donnees['classe_id'] ?? null,
                 'nom' => $donnees['nom'],
@@ -36,6 +38,15 @@ class EleveService
                 'statut' => 'actif',
                 'date_creation' => now(),
             ]);
+
+            if (!empty($donnees['nfc_uid'])) {
+                $this->nfcAssignmentService->assign(
+                    $eleve->id_eleve,
+                    $donnees['nfc_uid']
+                );
+            }
+
+            return $eleve->load(['attributionsCartes.carte']);
         });
     }
 
