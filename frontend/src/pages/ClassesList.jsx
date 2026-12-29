@@ -223,7 +223,7 @@ export default function ClassesList() {
         });
         setFieldErrors(mapped);
         setFormError(
-          err.response?.data?.message || "Veuillez corriger les informations.",
+          apiErrorMessage(err, "Veuillez corriger les informations."),
         );
       } else {
         setFormError(

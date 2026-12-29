@@ -6,6 +6,7 @@ import SuccessBanner from '../components/ui/SuccessBanner'
 import useGracePeriod from '../hooks/useGracePeriod'
 import { getClasses } from '../services/classeService'
 import { getDeletedStudents, restoreStudent } from '../services/studentService'
+import { apiErrorMessage } from '../utils/apiError'
 
 const DAY = 24 * 60 * 60 * 1000
 const fmtDate = (d) => d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
@@ -47,7 +48,7 @@ export default function ElevesSupprimes() {
       setClassesById(Object.fromEntries(cls.map((c) => [String(c.id_classe), c.nom_classe])))
     } catch (err) {
       console.error('Erreur élèves supprimés :', err)
-      setError(err.response?.data?.message || err.message || 'Impossible de charger les élèves supprimés.')
+      setError(apiErrorMessage(err, 'Impossible de charger les élèves supprimés.'))
     } finally {
       setLoading(false)
     }
@@ -68,7 +69,7 @@ export default function ElevesSupprimes() {
         message: `${fullName(e)} a été réintégré${classe ? ` dans la classe ${classe}` : ''}.`,
       })
     } catch (err) {
-      setActionError(err.response?.data?.message || err.message || 'La réintégration a échoué.')
+      setActionError(apiErrorMessage(err, 'La réintégration a échoué.'))
     } finally {
       setRestoring(null)
     }

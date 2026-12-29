@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { AlertCircle, CheckCircle2, Clock, Loader2, RotateCcw, Save, Trash2 } from 'lucide-react'
 
 import { getSettings, updateSettings, DEFAULT_SETTINGS } from '../services/settingsService'
+import { apiErrorMessage } from '../utils/apiError'
 
 const emptyForm = { seuil_retard: '', delai_suppression_jours: '' }
 
@@ -29,7 +30,7 @@ export default function ParametresPage() {
       setBaseline(data)
     } catch (err) {
       console.error('Erreur chargement paramètres :', err)
-      setLoadError(err.response?.data?.message || err.message || 'Impossible de charger les paramètres.')
+      setLoadError(apiErrorMessage(err, 'Impossible de charger les paramètres.'))
     } finally {
       setLoading(false)
     }
@@ -84,7 +85,7 @@ export default function ParametresPage() {
       setSaved(true)
     } catch (err) {
       console.error('Erreur sauvegarde paramètres :', err)
-      setSaveError(err.response?.data?.message || err.message || 'Échec de l’enregistrement.')
+      setSaveError(apiErrorMessage(err, 'Échec de l’enregistrement.'))
     } finally {
       setSaving(false)
     }

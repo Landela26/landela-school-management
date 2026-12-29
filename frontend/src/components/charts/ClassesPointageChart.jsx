@@ -195,7 +195,7 @@ export default function ClassesPointageChart({ classes, eleves, pointages, showC
           <p className="mt-0.5 text-sm text-slate-500">
             {pret ? (
               <>
-                <span className="font-semibold text-slate-900">{totalPointes}</span> / {totalEff} élève{totalEff > 1 ? 's' : ''} pointé{totalPointes > 1 ? 's' : ''}
+                <span className="font-semibold text-slate-900">{totalPointes}</span> / {totalEff} élève{totalEff > 1 ? 's' : ''} pointé{totalEff > 1 ? 's' : ''}
                 {' · '}
               </>
             ) : !error && !erreurEffectifs && 'Chargement du pointage… '}

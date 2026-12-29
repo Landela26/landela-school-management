@@ -1,4 +1,5 @@
 import api from './api'
+import { MessageError } from '../utils/apiError'
 
 // Mock via VITE_USE_MOCKS tant que le backend F10 (GET/PUT /api/settings)
 // n'est pas dans dev. Avec false, appelle la vraie API.
@@ -17,7 +18,7 @@ let MOCK_SETTINGS = { ...DEFAULT_SETTINGS }
 // Endpoint absent côté serveur (404) : message clair, jamais de fausse sauvegarde.
 function unavailable(err) {
   if (err.response?.status === 404) {
-    return new Error('Le service des paramètres n’est pas encore disponible sur le serveur.')
+    return new MessageError('Le service des paramètres n’est pas encore disponible sur le serveur.')
   }
   return err
 }
