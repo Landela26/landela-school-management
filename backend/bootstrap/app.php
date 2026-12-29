@@ -15,6 +15,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Sessions et protection CSRF pour les origines du front (SANCTUM_STATEFUL_DOMAINS).
+        // Les jetons Bearer (lecteur NFC) ne sont pas concernés.
+        $middleware->statefulApi();
+
         $middleware->redirectGuestsTo(function (Request $request) {
             if ($request->is('api/*')) {
                 return null;
