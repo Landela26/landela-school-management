@@ -139,6 +139,35 @@ class NfcAssignmentTest extends TestCase
             ->assertJsonValidationErrors('nfc_uid');
     }
 
+    public function test_uid_longer_than_the_database_column_is_rejected(): void
+    {
+        $admin = Utilisateur::factory()->create(['role' => 'admin']);
+        $tooLong = str_repeat('A', 37);
+
+        $this->actingAs($admin)
+            ->postJson('/api/nfc/assign', [
+                'student_id' => Eleve::factory()->create()->id_eleve,
+                'nfc_uid' => $tooLong,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('nfc_uid');
+
+        $this->actingAs($admin)
+            ->postJson('/api/students', [
+                'nom' => 'Test',
+                'postnom' => 'NFC',
+                'prenom' => 'Long',
+                'sexe' => 'F',
+                'dateNaissance' => '2012-05-10',
+                'adresse' => 'Kinshasa',
+                'nfc_uid' => $tooLong,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('nfc_uid');
+
+        $this->assertDatabaseCount('cartes_nfc', 0);
+    }
+
     public function test_assignment_requires_authentication_and_administrator_role(): void
     {
         $eleve = Eleve::factory()->create();

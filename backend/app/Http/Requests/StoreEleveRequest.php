@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\CarteNfc;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -30,7 +31,7 @@ class StoreEleveRequest extends FormRequest
                 'nullable',
                 'string',
                 'min:8',
-                'max:255',
+                'max:' . CarteNfc::UID_MAX_LENGTH,
                 'regex:/\A[A-F0-9]+\z/',
             ],
             'matricule' => [
@@ -95,7 +96,7 @@ class StoreEleveRequest extends FormRequest
         return [
             'nfc_uid.string' => 'L’identifiant NFC doit être une chaîne de caractères.',
             'nfc_uid.min' => 'L’identifiant NFC doit contenir au moins 8 caractères hexadécimaux.',
-            'nfc_uid.max' => 'L’identifiant NFC ne peut pas dépasser 255 caractères.',
+            'nfc_uid.max' => 'L’identifiant NFC ne peut pas dépasser 36 caractères.',
             'nfc_uid.regex' => 'L’identifiant NFC est invalide. Utilisez uniquement des caractères hexadécimaux.',
             'matricule.string' => 'Le matricule doit être une chaîne de caractères.',
             'matricule.max' => 'Le matricule ne peut pas dépasser 50 caractères.',
