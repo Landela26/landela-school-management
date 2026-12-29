@@ -1,5 +1,7 @@
 import api from './api'
+import { getAllStudents } from './studentService'
 import { latestPerStudent } from '../utils/attendance'
+import { fetchAllPages } from '../utils/fetchAll'
 
 // Mock via VITE_USE_MOCKS tant que le backend F08 (POST/GET /api/attendances)
 // n'est pas dans dev. Avec false, appelle la vraie API.
@@ -61,12 +63,11 @@ export async function getRoster({ classe, date } = {}) {
   }
   // L'endpoint /students ne filtre pas (encore) par classe côté back :
   // on récupère tout et on filtre par nom de classe côté client.
-  const [response, statuts] = await Promise.all([
-    api.get('/students', { params: { per_page: 1000 } }),
+  const [eleves, statuts] = await Promise.all([
+    getAllStudents(),
     getDayStatuses({ classe, date }),
   ])
-  const all = response.data?.data || []
-  const data = all
+  const data = eleves.data
     .filter((e) => (e.classe?.nom_classe || '') === classe)
     .map((e) => ({ ...e, statut_actuel: statuts[e.id_eleve] || null }))
   return { success: true, data }
@@ -74,9 +75,9 @@ export async function getRoster({ classe, date } = {}) {
 
 /** Statuts déjà enregistrés pour une classe à une date : { id_eleve: statut }. */
 export async function getDayStatuses({ classe, date }) {
-  const res = await getAttendances({ classe, date, per_page: 100 })
+  const res = await getAllAttendances({ classe, date })
   return Object.fromEntries(
-    latestPerStudent(res?.data || [])
+    latestPerStudent(res.data)
       .filter((a) => a.id_eleve != null)
       .map((a) => [a.id_eleve, a.statut_presence]),
   )
@@ -150,4 +151,12 @@ export async function getAttendances(params = {}) {
   }
   const response = await api.get('/attendances', { params })
   return response.data
+}
+
+/**
+ * Tous les pointages, page par page. Mêmes filtres que getAttendances.
+ * `maxPages` limite le chargement ; `complet` vaut alors false s'il en restait.
+ */
+export function getAllAttendances(params = {}, { maxPages } = {}) {
+  return fetchAllPages((p) => getAttendances({ ...params, ...p }), { idKey: 'id_presence', maxPages })
 }

@@ -4,7 +4,8 @@ import { AlertCircle, ArrowLeft, ChevronRight, Nfc, Plus, Search, Users } from '
 
 import SuccessBanner from '../components/ui/SuccessBanner'
 import { getClasses } from '../services/classeService'
-import { getStudents } from '../services/studentService'
+import { getAllStudents } from '../services/studentService'
+import { apiErrorMessage } from '../utils/apiError'
 import { computeAge } from '../utils/studentValidation'
 import { studentCardUid } from '../utils/nfc'
 
@@ -33,7 +34,8 @@ export default function ClasseEleves() {
     try {
       const [clsRes, stuRes] = await Promise.all([
         getClasses(),
-        getStudents({ per_page: 1000 }),
+        // `classe_id` : ignoré par le back pour l'instant, d'où le filtre ci-dessous.
+        getAllStudents({ classe_id: classeId }),
       ])
       const cls = (clsRes?.data || []).find((c) => String(c.id_classe) === String(classeId)) || null
       const mine = (stuRes?.data || []).filter(
@@ -43,7 +45,7 @@ export default function ClasseEleves() {
       setEleves(mine)
     } catch (err) {
       console.error('Erreur chargement élèves de la classe :', err)
-      setError(err.response?.data?.message || 'Impossible de charger les élèves de la classe.')
+      setError(apiErrorMessage(err, 'Impossible de charger les élèves de la classe.'))
     } finally {
       setLoading(false)
     }

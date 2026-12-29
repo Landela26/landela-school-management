@@ -26,3 +26,18 @@ export function fakeServer(routes) {
   }
   return requests
 }
+
+/** Liste paginée comme le vrai back : 20 lignes par défaut, 100 au maximum, page plafonnée. */
+export function paginated(rows, params = {}) {
+  const parPage = Math.min(Math.max(Number(params.per_page) || 20, 1), 100)
+  const derniere = Math.max(1, Math.ceil(rows.length / parPage))
+  const page = Math.min(Math.max(Number(params.page) || 1, 1), derniere)
+  return {
+    status: 200,
+    data: {
+      success: true,
+      data: rows.slice((page - 1) * parPage, page * parPage),
+      pagination: { page_courante: page, derniere_page: derniere, par_page: parPage, total: rows.length },
+    },
+  }
+}

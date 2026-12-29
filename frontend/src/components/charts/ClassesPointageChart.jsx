@@ -1,64 +1,79 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Chart from 'react-apexcharts'
 import { BarChart3, ChevronRight, Table2 } from 'lucide-react'
 
-import { getStudents } from '../../services/studentService'
-import { getAttendances } from '../../services/attendanceService'
+import { getAllStudents } from '../../services/studentService'
+import { getAllAttendances } from '../../services/attendanceService'
 import { INK, STATUTS, baseChart, localToday } from './chartTheme'
+import { apiErrorMessage } from '../../utils/apiError'
 import { latestPerStudent } from '../../utils/attendance'
 
-export default function ClassesPointageChart({ classes, showClassesLink = false }) {
+/** Nombre d'élèves par classe : { id_classe: nombre }. */
+function compterParClasse(eleves) {
+  const byClasse = {}
+  eleves.forEach((s) => {
+    const id = s.classe_id ?? s.classe?.id_classe
+    if (id != null) byClasse[id] = (byClasse[id] || 0) + 1
+  })
+  return byClasse
+}
+
+/** Statuts par classe : { nom_classe: { present, retard, absent } }. */
+function compterStatuts(lignes) {
+  const agg = {}
+  // Un statut par élève et par jour (le plus récent), y compris les élèves purgés (F13).
+  latestPerStudent(lignes).forEach((a) => {
+    const k = a.classe_snapshot || '—'
+    agg[k] = agg[k] || { present: 0, retard: 0, absent: 0 }
+    if (agg[k][a.statut_presence] !== undefined) agg[k][a.statut_presence] += 1
+  })
+  return agg
+}
+
+/**
+ * `eleves` et `pointages` ({ date, lignes }) : à fournir si la page les a déjà,
+ * sinon le graphique les charge.
+ */
+export default function ClassesPointageChart({ classes, eleves, pointages, showClassesLink = false }) {
   const navigate = useNavigate()
-  const [date, setDate] = useState(localToday())
-  const [effectifs, setEffectifs] = useState({})   // id_classe -> nb élèves
-  const [statsByClasse, setStatsByClasse] = useState({}) // nom_classe -> {present, retard, absent}
-  const [loading, setLoading] = useState(true)     // 1er chargement : squelette
-  const [refreshing, setRefreshing] = useState(false) // changement de date : on garde le rendu
-  const [error, setError] = useState('')
+  const [date, setDate] = useState(pointages?.date || localToday())
+  const [elevesCharges, setElevesCharges] = useState(null) // null : pas encore chargés
+  const [erreurEffectifs, setErreurEffectifs] = useState('')
+  const effectifs = useMemo(() => compterParClasse(eleves || elevesCharges || []), [eleves, elevesCharges])
+  // Dernier chargement terminé. Tant que `charge.date` n'est pas la date choisie, un autre est en cours.
+  const [charge, setCharge] = useState({ date: pointages?.date ?? null, lignes: pointages?.lignes ?? null, error: '' })
+  const statsByClasse = useMemo(() => compterStatuts(charge.lignes || []), [charge.lignes])
   const [showTable, setShowTable] = useState(false)
 
-  // Effectifs : une seule fois.
+  // Effectifs : une seule fois, et seulement si la page ne les fournit pas.
+  const aCharger = !eleves
+  const refreshing = charge.date !== date // changement de date : on garde le rendu, estompé
+  const error = refreshing ? '' : charge.error
+  const loading = !charge.lignes // rien à montrer : squelette
+  const pret = !refreshing && !loading && !(aCharger && !elevesCharges)
   useEffect(() => {
-    getStudents({ per_page: 1000 })
-      .then((res) => {
-        const byClasse = {}
-        ;(res?.data || []).forEach((s) => {
-          const id = s.classe_id ?? s.classe?.id_classe
-          if (id != null) byClasse[id] = (byClasse[id] || 0) + 1
-        })
-        setEffectifs(byClasse)
+    if (!aCharger) return
+    getAllStudents()
+      .then((res) => setElevesCharges(res.data))
+      .catch((err) => {
+        console.error('Erreur effectifs :', err)
+        setErreurEffectifs(apiErrorMessage(err, 'Impossible de charger les effectifs.'))
       })
-      .catch(() => setEffectifs({}))
-  }, [])
+  }, [aCharger])
 
-  // Pointages de la date choisie.
-  const loadAttendances = useCallback(async (d, first) => {
-    if (first) setLoading(true); else setRefreshing(true)
-    setError('')
-    try {
-      const res = await getAttendances({ date: d, per_page: 100 })
-      // Un statut par élève et par jour (le plus récent), y compris les élèves purgés (F13).
-      const agg = {}
-      latestPerStudent(res?.data || []).forEach((a) => {
-        const k = a.classe_snapshot || '—'
-        agg[k] = agg[k] || { present: 0, retard: 0, absent: 0 }
-        if (agg[k][a.statut_presence] !== undefined) agg[k][a.statut_presence] += 1
-      })
-      setStatsByClasse(agg)
-    } catch (err) {
-      console.error('Erreur pointage par classe :', err)
-      setError(err.response?.data?.message || 'Impossible de charger le pointage.')
-    } finally {
-      setLoading(false); setRefreshing(false)
-    }
-  }, [])
-
-  const didLoad = useRef(false)
+  // Pointages de la date choisie. Une réponse arrivée après un autre choix est ignorée.
   useEffect(() => {
-    loadAttendances(date, !didLoad.current)
-    didLoad.current = true
-  }, [date, loadAttendances])
+    if (charge.date === date) return undefined
+    let actif = true
+    getAllAttendances({ date })
+      .then((res) => { if (actif) setCharge({ date, lignes: res.data, error: '' }) })
+      .catch((err) => {
+        console.error('Erreur pointage par classe :', err)
+        if (actif) setCharge({ date, lignes: null, error: apiErrorMessage(err, 'Impossible de charger le pointage.') })
+      })
+    return () => { actif = false }
+  }, [date, charge.date])
 
   // Lignes du graphique / du tableau.
   const rows = useMemo(() => (classes || []).map((c) => {
@@ -178,8 +193,13 @@ export default function ClassesPointageChart({ classes, showClassesLink = false 
         <div>
           <h2 className="font-display text-lg font-bold tracking-tight text-slate-900">Pointage par classe</h2>
           <p className="mt-0.5 text-sm text-slate-500">
-            <span className="font-semibold text-slate-900">{totalPointes}</span> / {totalEff} élève{totalEff > 1 ? 's' : ''} pointé{totalPointes > 1 ? 's' : ''}
-            {' · '}Cliquez sur une classe pour la pointer.
+            {pret ? (
+              <>
+                <span className="font-semibold text-slate-900">{totalPointes}</span> / {totalEff} élève{totalEff > 1 ? 's' : ''} pointé{totalPointes > 1 ? 's' : ''}
+                {' · '}
+              </>
+            ) : !error && !erreurEffectifs && 'Chargement du pointage… '}
+            Cliquez sur une classe pour la pointer.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -202,9 +222,9 @@ export default function ClassesPointageChart({ classes, showClassesLink = false 
       </div>
 
       <div className="px-3 pb-3 pt-2">
-        {error ? (
-          <p className="px-2 py-10 text-center text-sm text-rose-600">{error}</p>
-        ) : loading ? (
+        {error || erreurEffectifs ? (
+          <p className="px-2 py-10 text-center text-sm text-rose-600">{error || erreurEffectifs}</p>
+        ) : loading || (aCharger && !elevesCharges) ? (
           <div className="space-y-5 px-2 py-6" aria-hidden="true">
             {rows.map((r) => (
               <div key={r.id} className="flex items-center gap-4">
@@ -217,7 +237,7 @@ export default function ClassesPointageChart({ classes, showClassesLink = false 
           <p className="px-2 py-10 text-center text-sm text-slate-500">Aucun élève inscrit dans les classes pour le moment.</p>
         ) : showTable ? (
           /* Vue tableau : l'équivalent accessible du graphique */
-          <div className="overflow-x-auto px-2 py-2">
+          <div className={`overflow-x-auto px-2 py-2 transition-opacity duration-200 ${refreshing ? 'opacity-50' : 'opacity-100'}`}>
             <table className="w-full min-w-[560px] border-collapse text-left text-sm">
               <thead>
                 <tr className="text-[11px] font-bold uppercase tracking-[0.06em] text-slate-500">

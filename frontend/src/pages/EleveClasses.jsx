@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { AlertCircle, ChevronRight, GraduationCap, Plus, School, Trash2, Users } from 'lucide-react'
 
 import { getClasses } from '../services/classeService'
-import { getStudents } from '../services/studentService'
+import { getAllStudents } from '../services/studentService'
+import { apiErrorMessage } from '../utils/apiError'
 
 export default function EleveClasses() {
   const navigate = useNavigate()
@@ -17,7 +18,7 @@ export default function EleveClasses() {
     try {
       const [clsRes, stuRes] = await Promise.all([
         getClasses(),
-        getStudents({ per_page: 1000 }),
+        getAllStudents(),
       ])
       const byClasse = {}
       ;(stuRes?.data || []).forEach((s) => {
@@ -28,7 +29,7 @@ export default function EleveClasses() {
       setCounts(byClasse)
     } catch (err) {
       console.error('Erreur chargement classes :', err)
-      setError(err.response?.data?.message || 'Impossible de charger les classes.')
+      setError(apiErrorMessage(err, 'Impossible de charger les classes.'))
     } finally {
       setLoading(false)
     }
