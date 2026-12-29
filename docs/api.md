@@ -240,6 +240,22 @@ Avec photo, utiliser `multipart/form-data`. Sans photo, JSON est possible. Exemp
 }
 ```
 
+Le champ facultatif `nfc_uid` permet d’attribuer une carte pendant la création :
+
+| Champ | Type | Obligatoire | Règles |
+| --- | --- | --- | --- |
+| `nfc_uid` | string ou `null` | non | 8 à 36 caractères hexadécimaux après normalisation |
+
+Les séparateurs et autres caractères non alphanumériques sont supprimés, puis les lettres sont converties en majuscules. Le résultat doit contenir uniquement des caractères hexadécimaux. La carte et l’attribution sont créées dans la même opération que l’élève. Si l’UID est déjà attribué à un autre élève, la réponse est `409` et la création de l’élève est annulée. Une valeur invalide renvoie `422`.
+
+Exemple de valeur à ajouter au corps JSON ci-dessus :
+
+```json
+{
+  "nfc_uid": "04a1-b2c3-d4e5"
+}
+```
+
 Réponse `201` :
 
 ```json
@@ -259,10 +275,13 @@ Réponse `201` :
     "photo": null,
     "statut": "actif",
     "date_creation": "2026-10-14T12:00:00.000000Z",
-    "deleted_at": null
+    "deleted_at": null,
+    "attributions_cartes": []
   }
 }
 ```
+
+Quand `nfc_uid` est fourni, `attributions_cartes` contient l’attribution créée, avec la relation `carte` et ses champs `id`, `uid`, `numero_carte`, `statut` et `date_creation`. Les autres champs de l’élève restent identiques à la réponse précédente.
 
 ### `GET /students/{id}`
 
@@ -478,6 +497,8 @@ Erreurs : `422` si `student_id` ne correspond pas à un élève existant; `409` 
 
 ### `GET /nfc/cards`
 
+Renvoie toutes les cartes NFC enregistrées, quel que soit leur statut. La liste est triée par `id` croissant et n’est pas paginée. Aucun paramètre ni corps n’est requis.
+
 Réponse `200` :
 
 ```json
@@ -495,11 +516,13 @@ Réponse `200` :
 }
 ```
 
-La liste inclut les cartes de tous statuts et n’est pas paginée.
+Chaque élément expose `id` (identifiant de la carte), `uid` (UID enregistré), `numero` (numéro de carte) et `statut` (`actif` ou `inactif`). Si aucune carte n’existe, l’API renvoie `200` avec `data: []`. Cette route requiert une session authentifiée; elle n’est pas réservée aux administrateurs.
 
 ### `GET /nfc/cards/{uid}/verify`
 
-Encodez le `uid` dans l’URL si nécessaire. Réponse `200` dans les deux cas :
+Vérifie si l’UID identifie une carte utilisable. Encodez le `uid` dans l’URL si nécessaire. Aucun corps n’est attendu.
+
+Réponse `200` :
 
 ```json
 {
@@ -509,11 +532,21 @@ Encodez le `uid` dans l’URL si nécessaire. Réponse `200` dans les deux cas :
 }
 ```
 
-`data` vaut `true` uniquement si la carte est active et possède une attribution active à un élève actif; sinon `false`. Une carte invalide ne produit pas ici un code HTTP `404`.
+`data` vaut `true` uniquement si la carte existe, a le statut `actif` et possède une attribution active liée à un élève actif et non supprimé. Pour un UID inconnu, une carte inactive ou une attribution non valide, la réponse reste `200` avec `data: false` (pas de `404`). Cette route requiert une session authentifiée; elle n’est pas réservée aux administrateurs.
+
+Exemple pour une carte invalide ou inactive :
+
+```json
+{
+  "success": true,
+  "message": "Vérification de la carte NFC effectuée.",
+  "data": false
+}
+```
 
 ### `POST /nfc/assign`
 
-Réservée aux rôles `admin` et `super_admin`.
+Attribue une carte à un élève ou remplace sa carte actuelle. Réservée aux rôles `admin` et `super_admin`. La requête utilise `Content-Type: application/json`.
 
 Corps JSON :
 
@@ -526,12 +559,12 @@ Corps JSON :
 
 | Champ | Type | Obligatoire | Règles |
 | --- | --- | --- | --- |
-| `student_id` | entier | oui | Élève actif existant |
-| `nfc_uid` | string | oui | 8 à 255 caractères hexadécimaux |
+| `student_id` | entier | oui | Identifiant d’un élève existant et non supprimé logiquement |
+| `nfc_uid` | string | oui | 8 à 36 caractères hexadécimaux après normalisation; alias accepté : `uid` |
 
-Les séparateurs sont retirés et les lettres sont converties en majuscules avant le traitement. Une carte déjà attribuée à un autre élève est rejetée.
+Avant validation, les caractères non alphanumériques (par exemple espaces, `-` ou `:`) sont supprimés et les lettres sont converties en majuscules. L’UID normalisé doit contenir uniquement les caractères `0–9` et `A–F`. Exemple : `04a1-b2c3-d4e5` devient `04A1B2C3D4E5`.
 
-Réponse `201` pour une première attribution :
+#### Première attribution — réponse `201`
 
 ```json
 {
@@ -541,30 +574,65 @@ Réponse `201` pour une première attribution :
     "student_id": 42,
     "nfc_uid": "04A1B2C3D4E5",
     "replaced": false,
-    "attribution": {}
+    "attribution": {
+      "id": 23,
+      "id_carte": 9,
+      "id_eleve": 42,
+      "id_personnel": null,
+      "date_attribution": "2026-10-14T12:00:00.000000Z",
+      "statut": "actif",
+      "date_fin": null,
+      "motif_fin": null,
+      "carte": {
+        "id": 9,
+        "uid": "04A1B2C3D4E5",
+        "numero_carte": "NFC-04A1B2C3D4E5",
+        "statut": "actif",
+        "date_creation": "2026-10-14T12:00:00.000000Z"
+      },
+      "eleve": {
+        "id_eleve": 42,
+        "matricule": "ELV00042",
+        "classe_id": 3,
+        "nom": "Exemple",
+        "postnom": "Test",
+        "prenom": "Amina",
+        "sexe": "F",
+        "date_naissance": "2014-05-12T00:00:00.000000Z",
+        "adresse": "Kinshasa",
+        "photo": null,
+        "statut": "actif",
+        "date_creation": "2026-10-14T12:00:00.000000Z",
+        "deleted_at": null
+      }
+    }
   }
 }
 ```
 
-Si l’élève possède déjà une carte différente, l’opération ferme l’attribution précédente avec `statut: inactif`, `date_fin` et le motif `Remplacement de carte NFC`, puis crée la nouvelle attribution. La réponse est `200` avec `replaced: true`.
+`data.attribution` contient l’attribution créée et les objets liés `carte` et `eleve`. Les valeurs ci-dessus sont illustratives.
 
-Envoyer le même UID pour le même élève est idempotent : réponse `200`, `replaced: false`, sans duplication d’attribution.
+#### Réattribution et répétition
 
-Erreurs :
+- Si l’élève possède déjà une attribution active pour une autre carte, l’ancienne attribution passe à `statut: inactif`, reçoit `date_fin` et `motif_fin: "Remplacement de carte NFC"`. La nouvelle attribution est créée et l’API répond `200` avec `replaced: true`.
+- Renvoyer le même UID pour le même élève est idempotent : réponse `200`, `replaced: false`, et aucune attribution supplémentaire.
+- Si l’UID est déjà attribué à un autre élève, aucune modification n’est faite et l’API répond `409` avec `{"success":false,"message":"Cette carte NFC est déjà attribuée à un autre élève."}`.
 
-- `401` : utilisateur non authentifié
-- `403` : utilisateur non administrateur
-- `404` : élève supprimé après la validation de la requête, avant l’attribution
-- `409` : UID valide d’une carte déjà attribuée à un autre élève
-- `422` : champs absents ou invalides, notamment si l’élève est inexistant ou déjà supprimé au moment de la validation
+Dans les deux cas de succès `200`, la réponse conserve la même structure que `201`; seul le message et la valeur de `data.replaced` changent (`true` pour un remplacement, `false` pour une répétition idempotente).
 
-Pour tester le conflit `409`, fournissez un UID valide (8 à 255 caractères hexadécimaux) correspondant à une carte déjà attribuée à un autre élève. Un UID absent, non défini ou invalide renvoie `422` et ne teste pas le conflit.
+#### Erreurs
 
-Cette même règle d’attribution est appliquée lors de la création d’un élève via `POST /students` lorsque le champ facultatif `nfc_uid` est fourni.
+- `401` : session absente ou invalide.
+- `403` : utilisateur authentifié dont le rôle n’est pas `admin` ou `super_admin`.
+- `404` : l’élève a été supprimé entre la validation et l’opération d’attribution; message : `"L’élève sélectionné n’existe pas ou a été supprimé."`.
+- `409` : la carte demandée est déjà attribuée à un autre élève.
+- `422` : champ absent/invalide, UID non hexadécimal, ou élève inexistant/déjà supprimé lors de la validation. Le détail est renvoyé dans `errors`, indexé par nom de champ.
+
+Pour obtenir un `409`, envoyez un UID valide qui appartient à une carte déjà attribuée à un autre élève. Un UID manquant, non défini côté client ou invalide échoue d’abord à la validation et renvoie `422`.
 
 ### `POST /nfc/scan`
 
-Corps JSON :
+Enregistre un pointage à partir d’un UID NFC. Cette route requiert une session authentifiée, mais pas un rôle administrateur. Le corps est JSON :
 
 ```json
 {
@@ -575,9 +643,57 @@ Corps JSON :
 }
 ```
 
-`uid` (string, obligatoire, maximum 255) accepte aussi l’alias `badge_uid`. `status` accepte aussi `statut` et `statut_presence`; valeurs : `present`, `absent`, `retard`. `remarque` est facultative et limitée à 255 caractères. L’heure est facultative et suit les mêmes règles que le pointage manuel.
+| Champ | Type | Obligatoire | Règles |
+| --- | --- | --- | --- |
+| `uid` | string | oui | UID exact enregistré sur la carte; maximum 255 caractères; alias : `badge_uid` |
+| `status` | string | oui | `present`, `absent` ou `retard`; alias : `statut` ou `statut_presence` |
+| `heure` | date/heure | non | Date et heure du pointage; si omise, l’heure courante du serveur est utilisée |
+| `remarque` | string ou `null` | non | Maximum 255 caractères |
 
-Réponse `201` : `{"success":true,"message":"Pointage NFC enregistré avec succès.","data":{…présence…,"attribution":{…}}}`. Carte invalide/inactive/non attribuée à un élève actif : `404` et `"message":"Carte NFC invalide ou inactive."`. Pointage déjà enregistré ce jour : `409`.
+Les alias sont normalisés vers `uid` et `status` avant validation. Contrairement à `/nfc/assign`, l’UID du scan n’est ni nettoyé ni converti en majuscules : il doit correspondre à la valeur enregistrée. Si `status` est `present`, le seuil `late_after` des paramètres de l’établissement peut faire enregistrer le statut `retard`. Un seul pointage par élève et par jour est permis, même si le premier pointage a été fait avec une autre carte ou manuellement.
+
+Réponse `201` :
+
+```json
+{
+  "success": true,
+  "message": "Pointage NFC enregistré avec succès.",
+  "data": {
+    "id_presence": 8,
+    "id_attribution": 23,
+    "id_eleve": 42,
+    "date_heure": "2026-10-14T07:45:00.000000Z",
+    "statut_presence": "present",
+    "nom_eleve_snapshot": "Exemple Test Amina",
+    "classe_snapshot": "6ème A",
+    "source_pointage": "nfc",
+    "snapshot": {
+      "nom_eleve": "Exemple Test Amina",
+      "classe": "6ème A"
+    },
+    "remarque": null,
+    "attribution": {
+      "id": 23,
+      "id_carte": 9,
+      "id_eleve": 42,
+      "id_personnel": null,
+      "date_attribution": "2026-10-14T07:40:00.000000Z",
+      "statut": "actif",
+      "date_fin": null,
+      "motif_fin": null
+    }
+  }
+}
+```
+
+Le champ `data.attribution` contient l’attribution liée au pointage. Le pointage conserve le statut calculé, l’heure, le nom et la classe au moment du scan.
+
+Erreurs :
+
+- `401` : session absente ou invalide.
+- `404` : UID inconnu, carte inactive, ou carte sans attribution active à un élève actif; réponse `{"success":false,"message":"Carte NFC invalide ou inactive."}`.
+- `409` : l’élève possède déjà un pointage à la date du pointage; message : `"Cet élève a déjà été pointé aujourd’hui."`.
+- `422` : `uid`/`status` manquant ou invalide, ou `remarque` non conforme. Les erreurs sont indexées dans `errors`.
 
 ## 7. Paramètres de l’établissement
 
