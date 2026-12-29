@@ -5,7 +5,9 @@ import { ArrowLeft, Loader2 } from 'lucide-react'
 import { getStudent, updateStudent } from '../services/studentService'
 import { getClasses } from '../services/classeService'
 import StudentForm from '../components/forms/StudentForm'
-import { validateBirthDate } from '../utils/studentValidation'
+import { apiErrorMessage } from '../utils/apiError'
+import { toDateInput } from '../utils/date'
+import { validateBirthDate, validatePhoto } from '../utils/studentValidation'
 
 const emptyForm = {
   nom: '', postnom: '', prenom: '',
@@ -27,7 +29,7 @@ export default function EditStudent() {
   useEffect(() => {
     getClasses()
       .then((res) => setClasses(res?.data || []))
-      .catch(() => setClasses([]))
+      .catch((err) => setError(apiErrorMessage(err, 'Impossible de charger les classes.')))
   }, [])
 
   useEffect(() => {
@@ -43,15 +45,14 @@ export default function EditStudent() {
           postnom: student.postnom || '',
           prenom: student.prenom || '',
           sexe: student.sexe || '',
-          dateNaissance: student.date_naissance
-            ? new Date(student.date_naissance).toISOString().slice(0, 10) : '',
+          dateNaissance: toDateInput(student.date_naissance),
           adresse: student.adresse || '',
           photo: null,
           classe_id: student.classe_id ? String(student.classe_id) : '',
         })
       } catch (err) {
         console.error('Erreur chargement élève :', err)
-        setError(err.response?.data?.message || err.message || 'Impossible de charger les informations de l’élève.')
+        setError(apiErrorMessage(err, 'Impossible de charger les informations de l’élève.'))
       } finally {
         setInitialLoading(false)
       }
@@ -76,7 +77,8 @@ export default function EditStudent() {
     if (dateError) errors.dateNaissance = dateError
     if (!form.classe_id) errors.classe_id = 'Veuillez sélectionner la classe de l’élève.'
     if (!form.adresse.trim()) errors.adresse = "L'adresse est obligatoire."
-    if (form.photo && form.photo.size > 2 * 1024 * 1024) errors.photo = 'La photo ne doit pas dépasser 2 Mo.'
+    const photoError = validatePhoto(form.photo)
+    if (photoError) errors.photo = photoError
     setFieldErrors(errors)
     return Object.keys(errors).length === 0
   }
@@ -104,21 +106,11 @@ export default function EditStudent() {
       console.error('Erreur modification élève :', err)
       if (err.response?.status === 422) {
         const backendErrors = err.response?.data?.errors || {}
-        const mapped = {}
-        Object.entries(backendErrors).forEach(([field, messages]) => {
-          mapped[field] = Array.isArray(messages) ? messages[0] : messages
-        })
-        setFieldErrors(mapped)
-        setError(err.response?.data?.message || 'Veuillez corriger les informations indiquées.')
-      } else if (err.response?.status === 401) {
-        setError('Votre session a expiré. Veuillez vous reconnecter.')
-      } else if (err.response?.status === 404) {
-        setError('Élève introuvable.')
-      } else if (err.response?.status >= 500) {
-        setError('Une erreur serveur est survenue. Veuillez réessayer.')
-      } else {
-        setError('Impossible de modifier l’élève. Vérifiez votre connexion et réessayez.')
+        setFieldErrors(Object.fromEntries(
+          Object.entries(backendErrors).map(([field, messages]) => [field, [messages].flat()[0]]),
+        ))
       }
+      setError(apiErrorMessage(err, 'Impossible de modifier l’élève.'))
     } finally {
       setLoading(false)
     }

@@ -1,5 +1,6 @@
 import api from './api'
 import { fetchAllPages } from '../utils/fetchAll'
+import { normalizeText } from '../utils/text'
 
 /**
  * Liste paginée des élèves.
@@ -14,6 +15,20 @@ export async function getStudents(params = {}) {
 /** Tous les élèves, page par page. Mêmes filtres que getStudents. */
 export function getAllStudents(params = {}) {
   return fetchAllPages((p) => getStudents({ ...params, ...p }), { idKey: 'id_eleve' })
+}
+
+/** Élève actif avec le même nom, postnom, prénom et la même date de naissance, ou undefined. */
+export async function findDuplicateStudent({ nom, postnom, prenom, dateNaissance }) {
+  const cle = (e) => [e.nom, e.postnom, e.prenom].map(normalizeText).join('|')
+  const { data } = await getAllStudents({ dateNaissance })
+  return data.find((e) => cle(e) === cle({ nom, postnom, prenom }))
+}
+
+/** Adresse de la photo : le back renvoie un chemin relatif à son dossier public `storage`. */
+export function photoUrl(photo) {
+  if (!photo) return null
+  if (/^https?:\/\//.test(photo)) return photo
+  return `${api.defaults.baseURL.replace(/\/api\/?$/, '')}/storage/${photo.replace(/^\/?(storage\/)?/, '')}`
 }
 
 /** Crée un élève (FormData multipart pour la photo). */

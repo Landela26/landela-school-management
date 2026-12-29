@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 
-import { createStudent } from '../services/studentService'
+import { createStudent, findDuplicateStudent } from '../services/studentService'
 import { getClasses } from '../services/classeService'
 import StudentForm from '../components/forms/StudentForm'
-import { validateBirthDate } from '../utils/studentValidation'
+import { apiErrorMessage } from '../utils/apiError'
+import { validateBirthDate, validatePhoto } from '../utils/studentValidation'
 
 const emptyForm = {
   nom: '', postnom: '', prenom: '',
@@ -27,7 +28,7 @@ export default function CreateStudent() {
   useEffect(() => {
     getClasses()
       .then((res) => setClasses(res?.data || []))
-      .catch(() => setClasses([]))
+      .catch((err) => setError(apiErrorMessage(err, 'Impossible de charger les classes.')))
   }, [])
 
   const handleChange = (event) => {
@@ -47,7 +48,8 @@ export default function CreateStudent() {
     if (dateError) errors.dateNaissance = dateError
     if (!form.classe_id) errors.classe_id = 'Veuillez sélectionner la classe de l’élève.'
     if (!form.adresse.trim()) errors.adresse = "L'adresse est obligatoire."
-    if (form.photo && form.photo.size > 2 * 1024 * 1024) errors.photo = 'La photo ne doit pas dépasser 2 Mo.'
+    const photoError = validatePhoto(form.photo)
+    if (photoError) errors.photo = photoError
     setFieldErrors(errors)
     return Object.keys(errors).length === 0
   }
@@ -58,6 +60,13 @@ export default function CreateStudent() {
     if (!validateForm()) return
     setLoading(true)
     try {
+      const doublon = await findDuplicateStudent(form)
+      if (doublon) {
+        const nom = [doublon.nom, doublon.postnom, doublon.prenom].filter(Boolean).join(' ')
+        const classe = doublon.classe?.nom_classe
+        setError(`${nom} existe déjà${classe ? `, en ${classe}` : ''}, avec la même date de naissance.`)
+        return
+      }
       const formData = new FormData()
       formData.append('nom', form.nom.trim())
       formData.append('postnom', form.postnom.trim())
@@ -77,19 +86,11 @@ export default function CreateStudent() {
       console.error('Erreur création élève :', err)
       if (err.response?.status === 422) {
         const backendErrors = err.response?.data?.errors || {}
-        const mapped = {}
-        Object.entries(backendErrors).forEach(([field, messages]) => {
-          mapped[field] = Array.isArray(messages) ? messages[0] : messages
-        })
-        setFieldErrors(mapped)
-        setError(err.response?.data?.message || 'Veuillez corriger les informations indiquées.')
-      } else if (err.response?.status === 401) {
-        setError('Votre session a expiré. Veuillez vous reconnecter.')
-      } else if (err.response?.status >= 500) {
-        setError('Une erreur serveur est survenue. Veuillez réessayer.')
-      } else {
-        setError('Impossible de créer l’élève. Vérifiez votre connexion et réessayez.')
+        setFieldErrors(Object.fromEntries(
+          Object.entries(backendErrors).map(([field, messages]) => [field, [messages].flat()[0]]),
+        ))
       }
+      setError(apiErrorMessage(err, 'Impossible de créer l’élève.'))
     } finally {
       setLoading(false)
     }
