@@ -95,6 +95,19 @@ class NfcAssignmentService
      */
     private function reprendreAuxElevesSupprimes(CarteNfc $card, int $studentId): void
     {
+        $tenueParLePersonnel = AttributionCarte::query()
+            ->where('id_carte', $card->id)
+            ->where('statut', 'actif')
+            ->whereNotNull('id_personnel')
+            ->exists();
+
+        if ($tenueParLePersonnel) {
+            throw new NfcAssignmentException(
+                'Cette carte NFC est déjà attribuée à un membre du personnel.',
+                409
+            );
+        }
+
         $detenteurs = AttributionCarte::query()
             ->where('id_carte', $card->id)
             ->where('statut', 'actif')

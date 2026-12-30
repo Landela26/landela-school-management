@@ -26,8 +26,7 @@ class StoreEleveRequest extends FormRequest
         $uid = $this->input('nfc_uid');
 
         if (is_string($uid)) {
-            $uid = preg_replace('/[^A-Za-z0-9]/', '', trim($uid)) ?? '';
-            $this->merge(['nfc_uid' => strtoupper($uid)]);
+            $this->merge(['nfc_uid' => CarteNfc::normaliserUid($uid)]);
         }
     }
 
@@ -40,7 +39,7 @@ class StoreEleveRequest extends FormRequest
                 'string',
                 'min:8',
                 'max:' . CarteNfc::UID_MAX_LENGTH,
-                'regex:/\A[A-F0-9]+\z/',
+                'regex:' . CarteNfc::UID_PATTERN,
             ],
             'matricule' => [
                 'nullable',
@@ -97,7 +96,7 @@ class StoreEleveRequest extends FormRequest
             'nfc_uid.string' => 'L’identifiant NFC doit être une chaîne de caractères.',
             'nfc_uid.min' => 'L’identifiant NFC doit contenir au moins 8 caractères hexadécimaux.',
             'nfc_uid.max' => 'L’identifiant NFC ne peut pas dépasser 36 caractères.',
-            'nfc_uid.regex' => 'L’identifiant NFC est invalide. Utilisez uniquement des caractères hexadécimaux.',
+            'nfc_uid.regex' => 'L’identifiant NFC est invalide : des chiffres et des lettres de A à F, en nombre pair.',
             'matricule.string' => 'Le matricule doit être une chaîne de caractères.',
             'matricule.max' => 'Le matricule ne peut pas dépasser 50 caractères.',
             'matricule.unique' => 'Ce matricule est déjà utilisé par un autre élève.',

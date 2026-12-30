@@ -18,9 +18,7 @@ class AssignNfcCardRequest extends FormRequest
         $uid = $this->input('nfc_uid', $this->input('uid'));
 
         if (is_string($uid)) {
-            $uid = preg_replace('/[^A-Za-z0-9]/', '', trim($uid)) ?? '';
-            $uid = strtoupper($uid);
-            $this->merge(['nfc_uid' => $uid]);
+            $this->merge(['nfc_uid' => CarteNfc::normaliserUid($uid)]);
         }
     }
 
@@ -37,7 +35,7 @@ class AssignNfcCardRequest extends FormRequest
                 'string',
                 'min:8',
                 'max:' . CarteNfc::UID_MAX_LENGTH,
-                'regex:/\A[A-F0-9]+\z/',
+                'regex:' . CarteNfc::UID_PATTERN,
             ],
         ];
     }
@@ -52,7 +50,7 @@ class AssignNfcCardRequest extends FormRequest
             'nfc_uid.string' => 'L’identifiant NFC doit être une chaîne de caractères.',
             'nfc_uid.min' => 'L’identifiant NFC doit contenir au moins 8 caractères hexadécimaux.',
             'nfc_uid.max' => 'L’identifiant NFC ne peut pas dépasser 36 caractères.',
-            'nfc_uid.regex' => 'L’identifiant NFC est invalide. Utilisez uniquement des caractères hexadécimaux.',
+            'nfc_uid.regex' => 'L’identifiant NFC est invalide : des chiffres et des lettres de A à F, en nombre pair.',
         ];
     }
 }

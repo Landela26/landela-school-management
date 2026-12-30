@@ -7,6 +7,7 @@ use App\Http\Requests\IndexAttendanceRequest;
 use App\Http\Requests\StoreAttendanceRequest;
 use App\Http\Requests\StoreNfcScanRequest;
 use App\Http\Requests\AssignNfcCardRequest;
+use App\Models\CarteNfc;
 use App\Exceptions\NfcAssignmentException;
 use App\Services\AttendanceService;
 use App\Services\NfcAssignmentService;
@@ -92,7 +93,7 @@ class AttendanceController extends Controller
 
     public function verifierCarteNfc(string $uid): JsonResponse
     {
-        $verifiee = $this->attendanceService->verifierCarteNfc($uid);
+        $verifiee = $this->attendanceService->verifierCarteNfc(CarteNfc::normaliserUid($uid));
 
         return response()->json([
             'success' => true,

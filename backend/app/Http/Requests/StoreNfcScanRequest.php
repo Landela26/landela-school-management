@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\CarteNfc;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -17,7 +18,7 @@ class StoreNfcScanRequest extends FormRequest
         $uid = $this->input('uid', $this->input('badge_uid'));
 
         $this->merge([
-            'uid' => $uid,
+            'uid' => is_string($uid) ? CarteNfc::normaliserUid($uid) : $uid,
             'status' => $this->input('status', $this->input('statut', $this->input('statut_presence'))),
         ]);
     }

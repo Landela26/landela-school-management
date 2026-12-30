@@ -272,7 +272,7 @@ Le champ facultatif `nfc_uid` permet d’attribuer une carte pendant la créatio
 | --- | --- | --- | --- |
 | `nfc_uid` | string ou `null` | non | 8 à 36 caractères hexadécimaux après normalisation |
 
-Les séparateurs et autres caractères non alphanumériques sont supprimés, puis les lettres sont converties en majuscules. Le résultat doit contenir uniquement des caractères hexadécimaux. La carte et l’attribution sont créées dans la même opération que l’élève. Si l’UID est déjà attribué à un autre élève, la réponse est `409` et la création de l’élève est annulée. Une valeur invalide renvoie `422`.
+Les séparateurs (espaces, `:`, `-`, `.`) sont supprimés, puis les lettres sont converties en majuscules. Le résultat doit contenir uniquement des caractères hexadécimaux, en nombre pair ; tout autre caractère est refusé. La carte et l’attribution sont créées dans la même opération que l’élève. Si l’UID est déjà attribué à un autre élève, la réponse est `409` et la création de l’élève est annulée. Une valeur invalide renvoie `422`.
 
 Exemple de valeur à ajouter au corps JSON ci-dessus :
 
@@ -599,7 +599,7 @@ Corps JSON :
 | `student_id` | entier | oui | Identifiant d’un élève existant et non supprimé logiquement |
 | `nfc_uid` | string | oui | 8 à 36 caractères hexadécimaux après normalisation; alias accepté : `uid` |
 
-Avant validation, les caractères non alphanumériques (par exemple espaces, `-` ou `:`) sont supprimés et les lettres sont converties en majuscules. L’UID normalisé doit contenir uniquement les caractères `0–9` et `A–F`. Exemple : `04a1-b2c3-d4e5` devient `04A1B2C3D4E5`.
+Avant validation, les séparateurs (espaces, `-`, `:`, `.`) sont supprimés et les lettres sont converties en majuscules. L’UID normalisé doit contenir uniquement les caractères `0–9` et `A–F`, en nombre pair ; tout autre caractère est refusé. `/nfc/scan` et `/nfc/cards/{uid}/verify` appliquent la même normalisation. Une carte attribuée à un membre du personnel est refusée (`409`). Exemple : `04a1-b2c3-d4e5` devient `04A1B2C3D4E5`.
 
 #### Première attribution — réponse `201`
 
