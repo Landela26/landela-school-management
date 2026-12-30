@@ -6,6 +6,7 @@ use App\Models\Eleve;
 use App\Services\SchoolSettingsService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class PurgeExpiredStudentsCommand extends Command
 {
@@ -41,8 +42,17 @@ class PurgeExpiredStudentsCommand extends Command
         foreach ($eligibles->lazyById() as $eleve) {
             try {
                 DB::transaction(function () use ($eleve): void {
+                    // La carte redevient libre ; l'attribution garde son motif.
+                    $eleve->attributionsCartes()
+                        ->where('statut', 'actif')
+                        ->get()
+                        ->each->cloturer('Élève supprimé définitivement');
                     $eleve->forceDelete();
                 });
+
+                if ($eleve->photo) {
+                    Storage::disk('public')->delete($eleve->photo);
+                }
 
                 $purged++;
             } catch (\Throwable $throwable) {

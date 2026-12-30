@@ -16,6 +16,10 @@ deleted_at + student_deletion_delay_days <= now()
 
 Le traitement est réalisé de manière itérative avec `lazyById()` pour éviter de charger tous les enregistrements en mémoire. La suppression est faite avec `forceDelete()` et la commande journalise le nombre d’élèves purgés.
 
+Avant de purger un élève, la commande clôt son attribution de carte (motif « Élève supprimé définitivement ») : la carte redevient libre. Sa photo est effacée du disque. L’historique des présences est conservé.
+
+En développement, lancer `php artisan schedule:work` si la purge doit tourner toute seule.
+
 ## Planification Laravel
 
 Le scheduler Laravel est enregistré dans `backend/routes/console.php` et exécute la commande chaque jour à 02:00 :

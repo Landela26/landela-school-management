@@ -26,7 +26,11 @@ La date d’expiration est calculée à partir de `deleted_at` :
 expiration = deleted_at + student_deletion_delay_days
 ```
 
-Avant l’expiration, l’élève apparaît dans la liste des supprimés et peut être restauré. À partir de l’expiration (échéance incluse), il n’apparaît plus dans cette liste et sa restauration est refusée. L’API F12 ne réalise pas de suppression physique.
+Avant l’expiration, l’élève apparaît dans la liste des supprimés et peut être restauré. À partir de l’expiration (échéance incluse), il n’apparaît plus dans cette liste et sa restauration est refusée. L’API F12 ne réalise pas de suppression physique ; la [purge automatique](./student-purge-automation.md) s’en charge.
+
+## Carte NFC
+
+Pendant le délai, la carte d’un élève supprimé ne permet plus de pointer mais lui reste réservée : la réintégration la lui rend. Si elle est attribuée à un autre élève, l’ancienne attribution est close (motif « Carte reprise à un élève supprimé »).
 
 ## Supprimer un élève
 
@@ -127,7 +131,7 @@ Erreurs :
 | `401` | Session/API non authentifiée |
 | `403` | Rôle autre que `admin` ou `super_admin` |
 | `404` | Identifiant inexistant |
-| `409` | Élève déjà actif, ou matricule déjà utilisé par un autre élève actif |
+| `409` | Élève déjà actif, matricule déjà utilisé par un autre élève actif, ou élève de même nom et date de naissance ajouté depuis |
 | `410` | Période de réintégration expirée |
 
 Les erreurs sont retournées sous la forme `{"success": false, "message": "..."}`.

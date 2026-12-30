@@ -3,7 +3,6 @@
 namespace App\Http\Requests\Concerns;
 
 use App\Models\Eleve;
-use App\Support\Texte;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -45,27 +44,18 @@ trait ValidatesEleve
             return;
         }
 
-        $cle = fn(?string $nom, ?string $postnom, ?string $prenom): string => implode(
-            '|',
-            array_map(Texte::normaliser(...), [$nom, $postnom, $prenom])
-        );
-
-        $identite = $cle($this->input('nom'), $this->input('postnom'), $this->input('prenom'));
         $date = $this->input('dateNaissance');
+        $identite = [$this->input('nom'), $this->input('postnom'), $this->input('prenom')];
 
         if (
             $existant &&
-            $identite === $cle($existant->nom, $existant->postnom, $existant->prenom) &&
+            Eleve::cleIdentite(...$identite) === Eleve::cleIdentite($existant->nom, $existant->postnom, $existant->prenom) &&
             $date === $existant->date_naissance?->toDateString()
         ) {
             return;
         }
 
-        $doublon = Eleve::with('classe')
-            ->whereDate('date_naissance', $date)
-            ->when($existant, fn($requete) => $requete->whereKeyNot($existant->id_eleve))
-            ->get()
-            ->first(fn(Eleve $eleve) => $cle($eleve->nom, $eleve->postnom, $eleve->prenom) === $identite);
+        $doublon = Eleve::homonyme(...[...$identite, $date, $existant?->id_eleve]);
 
         if (!$doublon) {
             return;

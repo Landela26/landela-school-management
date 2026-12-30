@@ -33,6 +33,15 @@ class AttributionCarte extends Model
     /**
      * Carte attribuée.
      */
+    /** Met fin à l'attribution en gardant la trace du motif. */
+    public function cloturer(string $motif): void
+    {
+        $this->statut = 'inactif';
+        $this->date_fin = now();
+        $this->motif_fin = $motif;
+        $this->save();
+    }
+
     public function carte(): BelongsTo
     {
         return $this->belongsTo(
