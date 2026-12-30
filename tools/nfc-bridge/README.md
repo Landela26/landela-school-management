@@ -34,7 +34,7 @@ D'après le diagramme d'activité « Pointage par carte NFC » :
 | `201`, `statut_presence = absent` | **ABSENT** + nom (classe) | rouge | 3 |
 | `404` | **CARTE INCONNUE** | rouge | 3 |
 | `409` | **DÉJÀ ENREGISTRÉ** | rouge | 3 |
-| `401` | **CLÉ REFUSÉE** (clé invalide ou expirée) | rouge | 3 |
+| `401` | **CLÉ REFUSÉE** (clé invalide ou révoquée) | rouge | 3 |
 | `422` | **REQUÊTE REFUSÉE** + premier message d'erreur | rouge | 3 |
 | Pas de réponse (serveur éteint, réseau coupé, délai dépassé) | **SERVEUR INJOIGNABLE** | rouge | 3 |
 | Autre code (`500`…) | **ERREUR SERVEUR (code)** | rouge | 3 |
@@ -50,15 +50,30 @@ Le signal est envoyé **directement au lecteur**, après la réponse : il foncti
 ## Configuration
 
 1. Copier `config.example.ini` en `config.ini`. Ce fichier n'est jamais commité : il contient la clé.
-2. Créer une **clé d'accès** (jeton Sanctum) pour l'administrateur, depuis le dossier `backend` :
+2. Créer la **clé du terminal**, depuis le dossier `backend` (`portail` est le nom du terminal) :
    ```bash
-   php artisan tinker --execute="echo App\Models\Utilisateur::where('username','admin')->first()->createToken('pont-nfc')->plainTextToken;"
+   php artisan terminals:create-key portail
    ```
-3. Coller la clé affichée dans `config.ini`, à la ligne `cle =`. Ne pas la partager dans le chat ni dans Git.
+3. Coller la clé affichée dans `config.ini`, à la ligne `cle =`. Elle ne sera plus affichée. Ne pas la partager dans le chat ni dans Git.
 
 On peut aussi passer par les variables d'environnement `LANDELA_API_URL` et `LANDELA_CLE`.
 
-> En production, le terminal devra avoir **sa propre clé, limitée au pointage**, et pas un jeton administrateur. C'est à prévoir côté back.
+## La clé d'un terminal
+
+Chaque terminal a **sa propre clé, limitée au pointage** : elle permet `POST /api/nfc/scan` et `GET /api/nfc/cards` (utilisé par `--verifier`). Le reste de l'API lui répond `403`. Elle permet tout de même de lire les numéros des cartes et de pointer avec (la réponse donne le nom et la classe de l'élève) : **révoquez-la dès qu'un terminal est perdu**.
+
+```bash
+php artisan terminals:revoke-key portail
+```
+
+- Pour remplacer une clé : la révoquer, puis en créer une autre.
+- La clé est rattachée au compte `admin`, sans en recevoir les droits (`--compte=` pour un autre compte). Si ce compte est désactivé, le terminal est refusé.
+
+**Vous utilisiez l'ancien jeton administrateur `pont-nfc` ?** Il ouvre toujours toute l'API. Après avoir mis la nouvelle clé dans `config.ini` et lancé `--verifier`, supprimez-le, depuis `backend` :
+
+```bash
+php artisan tinker --execute="Laravel\Sanctum\PersonalAccessToken::where('name','pont-nfc')->delete();"
+```
 
 ## Utilisation
 
@@ -93,5 +108,5 @@ Ce sont les cartes réelles de `CarteNfcSeeder` (voir `backend/database/seeders`
 | `Aucun lecteur NFC branché` | Lecteur débranché, ou pilote pas encore installé |
 | `Service « Carte à puce » indisponible` | Service Windows « Carte à puce » (SCardSvr) arrêté |
 | `SERVEUR INJOIGNABLE` | `php artisan serve` pas lancé, mauvaise adresse, pare-feu |
-| `CLÉ REFUSÉE` | Clé absente, invalide ou supprimée : en créer une nouvelle |
+| `CLÉ REFUSÉE` | Clé absente, invalide ou révoquée, ou compte qui la porte désactivé : voir « La clé d'un terminal » |
 | Pas de bip ni de voyant | Lecteur qui n'accepte pas les commandes directes : le pont l'annonce au démarrage et affiche seulement le résultat |

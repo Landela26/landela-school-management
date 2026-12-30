@@ -9,12 +9,14 @@ use App\Http\Controllers\PersonnelController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureAdministrator;
+use App\Http\Middleware\RestrictTerminalKey;
 use App\Http\Middleware\ThrottleLogin;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware(ThrottleLogin::class);
 
-Route::middleware(['auth:sanctum', EnsureAccountIsActive::class])->group(function () {
+// La clé d’un terminal de pointage n’ouvre que les routes listées dans RestrictTerminalKey.
+Route::middleware(['auth:sanctum', EnsureAccountIsActive::class, RestrictTerminalKey::class])->group(function () {
     Route::get('/auth/me', [AuthController::class, 'me']);
     Route::post('/auth/logout', [AuthController::class, 'logout']);
     Route::get('/settings', [SettingsController::class, 'show']);
@@ -35,10 +37,10 @@ Route::middleware(['auth:sanctum', EnsureAccountIsActive::class])->group(functio
     //attendance routes
     Route::get('/attendances', [AttendanceController::class, 'historique']);
     Route::post('/attendances', [AttendanceController::class, 'enregistrerPointageManuel']);
-    Route::get('/nfc/cards', [AttendanceController::class, 'listerCartesNfc']);
+    Route::get('/nfc/cards', [AttendanceController::class, 'listerCartesNfc'])->name('nfc.cards');
     Route::get('/nfc/cards/{uid}/verify', [AttendanceController::class, 'verifierCarteNfc']);
     Route::post('/nfc/assign', [AttendanceController::class, 'assignerCarteNfc']);
-    Route::post('/nfc/scan', [AttendanceController::class, 'scannerBadgeNfc']);
+    Route::post('/nfc/scan', [AttendanceController::class, 'scannerBadgeNfc'])->name('nfc.scan');
 
     //classe route
     Route::post('/classes', [ClasseController::class, 'store'])->middleware(EnsureAdministrator::class);
