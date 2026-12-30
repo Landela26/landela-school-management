@@ -7,7 +7,7 @@ import { fakeServer } from '../test/fakeServer'
 import PointagePage from './PointagePage'
 
 const eleve = (id_eleve, prenom, nom_classe = '6ème A') => ({
-  id_eleve, nom: 'Test', postnom: 'Eleve', prenom, classe_id: 1, classe: { id_classe: 1, nom_classe },
+  id_eleve, nom: 'Test', postnom: 'Eleve', prenom, classe_id: nom_classe === '6ème A' ? 1 : 2, classe: { nom_classe },
 })
 const pointage = (id_eleve, statut_presence, date_heure = '2026-12-23T07:00:00+00:00') => ({
   id_presence: id_eleve * 10, id_eleve, statut_presence, date_heure, classe_snapshot: '6ème A',
@@ -27,7 +27,7 @@ function serveur({ jour = () => [], post, eleves = [eleve(1, 'Awa'), eleve(2, 'B
 }
 
 const afficher = () => render(
-  <MemoryRouter initialEntries={['/presences/pointage?classe=6%C3%A8me%20A']}><PointagePage /></MemoryRouter>,
+  <MemoryRouter initialEntries={['/presences/pointage?classe=1']}><PointagePage /></MemoryRouter>,
 )
 const ligne = async (prenom) => within((await screen.findByText(prenom)).closest('li'))
 const bouton = (l, name) => l.getByRole('button', { name })
@@ -46,7 +46,7 @@ test('à l’ouverture, les élèves déjà pointés ce jour sont signalés avec
   expect(bouton(awa, 'Présent')).toBeDisabled()
   expect(bouton(await ligne('Ben'), 'Présent')).toBeEnabled()
   expect(compteur()).toBe('1 / 2 pointé')
-  expect(requests.find((r) => r.route === 'GET /attendances').params).toMatchObject({ date: '2026-12-23', classe: '6ème A' })
+  expect(requests.find((r) => r.route === 'GET /attendances').params).toMatchObject({ date: '2026-12-23', class_id: '1' })
 })
 
 test('après l’heure limite, l’écran affiche le « Retard » enregistré par le serveur, pas le « Présent » cliqué', async () => {
