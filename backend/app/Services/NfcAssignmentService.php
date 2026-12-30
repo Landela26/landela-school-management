@@ -36,19 +36,7 @@ class NfcAssignmentService
             $card = CarteNfc::query()->where('uid', $uid)->lockForUpdate()->first();
 
             if ($card) {
-                $targetAssignment = AttributionCarte::query()
-                    ->where('id_carte', $card->id)
-                    ->where('statut', 'actif')
-                    ->whereNotNull('id_eleve')
-                    ->lockForUpdate()
-                    ->first();
-
-                if ($targetAssignment && $targetAssignment->id_eleve !== $studentId) {
-                    throw new NfcAssignmentException(
-                        'Cette carte NFC est déjà attribuée à un autre élève.',
-                        409
-                    );
-                }
+                $this->reprendreAuxElevesSupprimes($card, $studentId);
             } else {
                 $card = CarteNfc::create([
                     'uid' => $uid,
@@ -78,10 +66,7 @@ class NfcAssignmentService
             }
 
             foreach ($activeAssignments as $oldAssignment) {
-                $oldAssignment->statut = 'inactif';
-                $oldAssignment->date_fin = now();
-                $oldAssignment->motif_fin = 'Remplacement de carte NFC';
-                $oldAssignment->save();
+                $oldAssignment->cloturer('Remplacement de carte NFC');
             }
 
             $attribution = AttributionCarte::create([
@@ -102,5 +87,29 @@ class NfcAssignmentService
                 'attribution' => $attribution,
             ];
         });
+    }
+
+    /**
+     * Libère une carte détenue par un élève de la corbeille. Refuse si son
+     * détenteur est encore dans l'école.
+     */
+    private function reprendreAuxElevesSupprimes(CarteNfc $card, int $studentId): void
+    {
+        $detenteurs = AttributionCarte::query()
+            ->where('id_carte', $card->id)
+            ->where('statut', 'actif')
+            ->whereNotNull('id_eleve')
+            ->where('id_eleve', '!=', $studentId)
+            ->lockForUpdate()
+            ->get();
+
+        if (Eleve::query()->whereIn('id_eleve', $detenteurs->pluck('id_eleve'))->exists()) {
+            throw new NfcAssignmentException(
+                'Cette carte NFC est déjà attribuée à un autre élève.',
+                409
+            );
+        }
+
+        $detenteurs->each->cloturer('Carte reprise à un élève supprimé');
     }
 }

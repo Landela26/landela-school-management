@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Support\Texte;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -93,5 +94,28 @@ class Eleve extends Model
             'id_eleve',
             'id_eleve'
         );
+    }
+
+    /** Identité comparable : sans accents, casse ni espaces en trop. */
+    public static function cleIdentite(?string $nom, ?string $postnom, ?string $prenom): string
+    {
+        return implode('|', array_map(Texte::normaliser(...), [$nom, $postnom, $prenom]));
+    }
+
+    /** Élève (hors corbeille) de même nom, postnom, prénom et date de naissance. */
+    public static function homonyme(
+        ?string $nom,
+        ?string $postnom,
+        ?string $prenom,
+        string $dateNaissance,
+        ?int $saufId = null
+    ): ?self {
+        $identite = self::cleIdentite($nom, $postnom, $prenom);
+
+        return self::with('classe')
+            ->whereDate('date_naissance', $dateNaissance)
+            ->when($saufId, fn($requete) => $requete->whereKeyNot($saufId))
+            ->get()
+            ->first(fn(self $eleve) => self::cleIdentite($eleve->nom, $eleve->postnom, $eleve->prenom) === $identite);
     }
 }

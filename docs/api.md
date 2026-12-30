@@ -342,6 +342,10 @@ Réponse `200` : `{"success":true,"message":"Élève modifié avec succès.","da
 
 Les réponses complètes, les codes `404`, `409`, `410`, la pagination et le délai de grâce configurable sont décrits dans [student-deletion-api.md](./student-deletion-api.md). Les trois opérations sont limitées à `admin` et `super_admin`.
 
+**Carte NFC d’un élève supprimé.** Elle ne permet plus de pointer. Elle lui reste réservée : la réintégration la lui rend. Si un administrateur l’attribue entre-temps à un autre élève, l’ancienne attribution est close et l’élève reviendra sans carte. La suppression définitive (purge) libère la carte et efface la photo.
+
+La réintégration est refusée (`409`) si un élève avec le même nom et la même date de naissance a été ajouté depuis.
+
 ## 5. Classes
 
 ### Règles des classes

@@ -362,6 +362,19 @@ class EleveController extends Controller
             ], 409);
         }
 
+        $homonyme = Eleve::homonyme(
+            $eleve->nom,
+            $eleve->postnom,
+            $eleve->prenom,
+            $eleve->date_naissance->toDateString()
+        );
+        if ($homonyme) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Un élève avec le même nom et la même date de naissance a été ajouté depuis.',
+            ], 409);
+        }
+
         $eleve->restore();
         $eleve->load('classe');
 
