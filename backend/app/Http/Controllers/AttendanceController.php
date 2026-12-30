@@ -135,11 +135,12 @@ class AttendanceController extends Controller
             ], 404);
         }
         try {
+            // Une carte passée vaut « présent maintenant » : le serveur en déduit
+            // l'heure et le retard, rien de tout cela ne vient du lecteur.
             $presence = $this->attendanceService->scannerBadgeNfc(
                 $request->string('uid')->toString(),
-                $request->string('status')->toString(),
-                $request->input('remarque'),
-                $request->input('heure')
+                'present',
+                $request->input('remarque')
             );
         } catch (AttendanceAlreadyRecordedException $exception) {
             return response()->json([
