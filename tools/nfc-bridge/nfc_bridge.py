@@ -234,8 +234,8 @@ def appeler(api: str, cle: str, methode: str, chemin: str, corps: dict | None, d
 
 
 def envoyer_scan(api, cle, uid, delai):
-    # `status` est exigé par l'API actuelle ; le serveur le corrige en « retard »
-    # après l'heure limite (paramètre late_after).
+    # Le serveur calcule l'heure et le statut et ignore `status` ; on le garde
+    # pour les serveurs pas encore mis à jour, qui l'exigent.
     return appeler(api, cle, 'POST', '/nfc/scan', {'uid': uid, 'status': 'present'}, delai)
 
 

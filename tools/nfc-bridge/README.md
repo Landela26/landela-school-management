@@ -20,7 +20,7 @@ Content-Type: application/json
 { "uid": "048B5772FA1D90", "status": "present" }
 ```
 - **UID** : hexadécimal majuscule, sans espace ni `:` (le pont normalise ce qu'il lit).
-- `status` est encore exigé par l'API. Le serveur le transforme en `retard` après l'heure limite (`late_after`, réglable dans Paramètres).
+- Le serveur calcule lui-même l'heure et le statut (`present`, ou `retard` après `late_after`, réglable dans Paramètres) : `uid` suffit. `status` est ignoré ; le pont l'envoie encore pour les serveurs pas encore mis à jour.
 - Une carte laissée sur le lecteur n'est envoyée **qu'une fois**. Il faut la retirer puis la reposer pour la renvoyer.
 - Délai d'attente de la réponse : 5 secondes par défaut.
 

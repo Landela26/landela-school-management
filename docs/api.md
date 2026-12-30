@@ -677,20 +677,16 @@ Enregistre un pointage à partir d’un UID NFC. Cette route requiert une sessio
 ```json
 {
   "uid": "04A1B2C3",
-  "status": "present",
-  "heure": "2026-10-14 07:45:00",
   "remarque": null
 }
 ```
 
 | Champ | Type | Obligatoire | Règles |
 | --- | --- | --- | --- |
-| `uid` | string | oui | UID exact enregistré sur la carte; maximum 255 caractères; alias : `badge_uid` |
-| `status` | string | oui | `present`, `absent` ou `retard`; alias : `statut` ou `statut_presence` |
-| `heure` | date/heure | non | Date et heure du pointage; si omise, l’heure courante du serveur est utilisée |
+| `uid` | string | oui | UID de la carte; maximum 255 caractères; alias : `badge_uid` |
 | `remarque` | string ou `null` | non | Maximum 255 caractères |
 
-Les alias sont normalisés vers `uid` et `status` avant validation. Contrairement à `/nfc/assign`, l’UID du scan n’est ni nettoyé ni converti en majuscules : il doit correspondre à la valeur enregistrée. Si `status` est `present`, le seuil `late_after` des paramètres de l’établissement peut faire enregistrer le statut `retard`. Un seul pointage par élève et par jour est permis, même si le premier pointage a été fait avec une autre carte ou manuellement.
+**L’heure et le statut sont calculés par le serveur** : l’heure est celle de la réception, le statut `present` ou `retard` selon `late_after`. Les champs `status`, `statut` et `heure` envoyés par un lecteur sont ignorés. L’UID est normalisé comme pour `/nfc/assign` (séparateurs retirés, majuscules). Une carte inconnue, désactivée ou sans élève actif renvoie `404`. Un seul pointage par élève et par jour est permis, même si le premier pointage a été fait avec une autre carte ou manuellement.
 
 Réponse `201` :
 
