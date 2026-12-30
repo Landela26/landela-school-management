@@ -24,3 +24,16 @@ export function apiErrorMessage(err, fallback) {
   }
   return data.message || fallback
 }
+
+/**
+ * Refus d'un formulaire. `champs` : message à afficher sous chaque champ (422).
+ * `message` : à afficher en haut, vide si tout est déjà affiché sous un champ de `form`.
+ */
+export function formErrors(err, form, fallback) {
+  const recus = (err?.response?.status === 422 && err.response.data?.errors) || {}
+  const champs = Object.fromEntries(Object.entries(recus).map(([champ, m]) => [champ, [m].flat()[0]]))
+  const noms = Object.keys(champs)
+  if (noms.length === 0) return { champs, message: apiErrorMessage(err, fallback) }
+  const absent = noms.find((champ) => !(champ in form))
+  return { champs, message: absent ? champs[absent] : '' }
+}
