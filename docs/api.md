@@ -522,15 +522,18 @@ Corps JSON :
 | `student_id` | entier d’élève existant | oui | `eleve_id`, `id_eleve` |
 | `status` | string | oui | `statut`, `statut_presence` |
 | `heure` | string | non | `time`, `heure_pointage` |
+| `date` | `AAAA-MM-JJ` | non | — |
 | `remarque` | string ou `null` | non | — |
 
 `remarque` ne peut dépasser 255 caractères. Si `heure` est omise, la date/heure du serveur est utilisée. Le format recommandé est `YYYY-MM-DD HH:mm:ss`. Un seul pointage par élève et par jour est permis.
+
+Le pointage ne se fait que pour la date du jour (fuseau de l’école) : `date`, si elle est envoyée, doit être celle d’aujourd’hui ; `heure` doit être d’aujourd’hui et pas plus de 5 minutes dans le futur. Sinon : `422`.
 
 Si `status` est `present`, l’heure de seuil `late_after` des paramètres d’établissement s’applique : à partir de cette heure incluse, le statut enregistré devient `retard`. `absent` et `retard` restent inchangés.
 
 Réponse `201` : `{"success":true,"message":"Présence enregistrée avec succès.","data":{…présence…,"attribution":{…}|null}}`. Le modèle de présence comporte notamment `id_presence`, `id_attribution`, `id_eleve`, `date_heure`, `statut_presence`, `nom_eleve_snapshot`, `classe_snapshot`, `source_pointage`, `snapshot` et `remarque`.
 
-Erreurs : `422` si `student_id` ne correspond pas à un élève existant; `409` si l’élève a déjà un pointage ce jour-là. Un élève soft-deleted peut satisfaire la validation SQL `exists`, puis être introuvable pour la recherche Eloquent et provoquer `404`.
+Erreurs : `422` si l’élève n’existe pas ou a été supprimé, ou si la date ou l’heure est refusée; `409` si l’élève a déjà un pointage ce jour-là.
 
 ### `GET /nfc/cards`
 

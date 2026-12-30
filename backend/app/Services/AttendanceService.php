@@ -9,6 +9,7 @@ use App\Models\Eleve;
 use App\Models\Presence;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 class AttendanceService
 {
@@ -196,8 +197,24 @@ class AttendanceService
         ?string $remark,
         ?string $heure = null
     ): Presence {
-        $dateHeure = $heure ? Carbon::parse($heure) : now();
+        $dateHeure = $heure ? Carbon::parse($heure)->setTimezone(config('app.timezone')) : now();
 
+        return DB::transaction(function () use ($eleve, $status, $source, $attribution, $remark, $dateHeure): Presence {
+            // Verrou sur l'élève : deux demandes simultanées (lecteur et saisie) ne créent qu'un pointage.
+            Eleve::query()->whereKey($eleve->id_eleve)->lockForUpdate()->first();
+
+            return $this->enregistrer($eleve, $status, $source, $attribution, $remark, $dateHeure);
+        });
+    }
+
+    private function enregistrer(
+        Eleve $eleve,
+        string $status,
+        string $source,
+        ?AttributionCarte $attribution,
+        ?string $remark,
+        Carbon $dateHeure
+    ): Presence {
         $alreadyRecorded = Presence::query()
             ->whereDate('date_heure', $dateHeure->toDateString())
             ->where(function (Builder $query) use ($eleve) {
