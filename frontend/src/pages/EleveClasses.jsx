@@ -1,13 +1,23 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { AlertCircle, ChevronRight, GraduationCap, Plus, School, Trash2, Users } from 'lucide-react'
 
+import SuccessBanner from '../components/ui/SuccessBanner'
 import { getClasses } from '../services/classeService'
 import { getAllStudents } from '../services/studentService'
 import { apiErrorMessage } from '../utils/apiError'
 
 export default function EleveClasses() {
   const navigate = useNavigate()
+  const location = useLocation()
+
+  // Message transmis après la suppression d'un élève sans classe, affiché une seule fois.
+  const [flash, setFlash] = useState(location.state?.flash || '')
+  useEffect(() => {
+    if (location.state?.flash) navigate(location.pathname, { replace: true, state: null })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const [classes, setClasses] = useState([])
   const [counts, setCounts] = useState({})
   const [loading, setLoading] = useState(true)
@@ -57,6 +67,9 @@ export default function EleveClasses() {
           </button>
         </div>
       </div>
+
+      <SuccessBanner message={flash} onClose={() => setFlash('')}
+        action={{ label: 'Voir les élèves supprimés', onClick: () => navigate('/eleves/supprimes') }} />
 
       {error ? (
         <div className="flex min-h-[300px] flex-col items-center justify-center rounded-lg border border-slate-200 bg-white px-6 text-center shadow-sm">

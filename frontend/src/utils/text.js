@@ -4,3 +4,6 @@ export const normalizeText = (s) =>
 
 /** « 1 jour », « 45 jours ». */
 export const nbJours = (n) => `${n} jour${n > 1 ? 's' : ''}`
+
+/** « réintégré », ou « réintégrée » pour une fille. */
+export const accorde = (mot, sexe) => (sexe === 'F' ? `${mot}e` : mot)

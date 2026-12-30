@@ -7,7 +7,7 @@ import useGracePeriod from '../hooks/useGracePeriod'
 import { getClasses } from '../services/classeService'
 import { getDeletedStudents, restoreStudent } from '../services/studentService'
 import { apiErrorMessage } from '../utils/apiError'
-import { nbJours } from '../utils/text'
+import { accorde, nbJours } from '../utils/text'
 
 const DAY = 24 * 60 * 60 * 1000
 const fmtDate = (d) => d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
@@ -20,8 +20,16 @@ function echeance(deletedAt, graceDays) {
   const d = new Date(deletedAt)
   if (Number.isNaN(d.getTime())) return null
   const fin = new Date(d.getTime() + graceDays * DAY)
-  const restant = Math.ceil((fin.getTime() - Date.now()) / DAY)
-  return { fin, restant }
+  // En jours du calendrier, pour rester d'accord avec la date affichée.
+  const minuit = (t) => new Date(t).setHours(0, 0, 0, 0)
+  const restant = Math.round((minuit(fin) - minuit(Date.now())) / DAY)
+  return { fin, restant, passee: fin.getTime() <= Date.now() }
+}
+
+async function chargerSupprimes() {
+  const res = await getDeletedStudents()
+  const list = Array.isArray(res?.data) ? res.data : res?.data?.data || []
+  return list.sort((a, b) => new Date(b.deleted_at) - new Date(a.deleted_at))
 }
 
 export default function ElevesSupprimes() {
@@ -34,17 +42,15 @@ export default function ElevesSupprimes() {
   const [error, setError] = useState('')
   const [restoring, setRestoring] = useState(null) // id en cours de réintégration
   const [actionError, setActionError] = useState('')
-  const [success, setSuccess] = useState(null) // { message, id }
+  const [success, setSuccess] = useState(null) // { message, action, vers }
 
   const load = useCallback(async () => {
     setLoading(true); setError('')
     try {
-      const [res, cls] = await Promise.all([
-        getDeletedStudents(),
+      const [list, cls] = await Promise.all([
+        chargerSupprimes(),
         getClasses().then((r) => r?.data || []).catch(() => []),
       ])
-      const list = Array.isArray(res?.data) ? res.data : res?.data?.data || []
-      list.sort((a, b) => new Date(b.deleted_at) - new Date(a.deleted_at))
       setEleves(list)
       setClassesById(Object.fromEntries(cls.map((c) => [String(c.id_classe), c.nom_classe])))
     } catch (err) {
@@ -62,15 +68,25 @@ export default function ElevesSupprimes() {
   const handleRestore = async (e) => {
     setRestoring(e.id_eleve); setActionError(''); setSuccess(null)
     try {
-      await restoreStudent(e.id_eleve)
+      const res = await restoreStudent(e.id_eleve)
       setEleves((list) => list.filter((x) => x.id_eleve !== e.id_eleve)) // retrait immédiat
-      const classe = nomClasse(e)
-      setSuccess({
-        id: e.id_eleve,
-        message: `${fullName(e)} a été réintégré${classe ? ` dans la classe ${classe}` : ''}.`,
-      })
+      // La réponse fait foi : la classe a pu être supprimée depuis l'ouverture de la page.
+      const eleve = { ...e, ...res?.data }
+      const classe = nomClasse(eleve)
+      const debut = `${fullName(e)} a été ${accorde('réintégré', e.sexe)}`
+      setSuccess(eleve.classe_id
+        ? { message: `${debut}${classe ? ` dans la classe ${classe}` : ''}.`, action: 'Voir la fiche', vers: `/eleves/eleve/${e.id_eleve}` }
+        : {
+          message: `${debut}. ${e.sexe === 'F' ? 'Cette' : 'Cet'} élève n’a plus de classe et n’apparaîtra dans aucune liste tant qu’une classe n’est pas choisie.`,
+          action: 'Choisir une classe',
+          vers: `/eleves/${e.id_eleve}/modifier`,
+        })
     } catch (err) {
       setActionError(apiErrorMessage(err, 'La réintégration a échoué.'))
+      // Déjà réintégré, délai passé ou élève effacé : la liste affichée n'est plus à jour.
+      if ([404, 409, 410].includes(err.response?.status)) {
+        await chargerSupprimes().then(setEleves).catch(() => {})
+      }
     } finally {
       setRestoring(null)
     }
@@ -94,7 +110,7 @@ export default function ElevesSupprimes() {
       </div>
 
       <SuccessBanner message={success?.message} onClose={() => setSuccess(null)}
-        action={success ? { label: 'Voir la fiche', onClick: () => navigate(`/eleves/eleve/${success.id}`) } : null} />
+        action={success ? { label: success.action, onClick: () => navigate(success.vers) } : null} />
 
       {actionError && (
         <div role="alert" className="mb-5 flex items-start gap-3 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
@@ -138,12 +154,12 @@ export default function ElevesSupprimes() {
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-slate-900">{fullName(e)}</p>
                       <p className="mt-0.5 text-xs text-slate-500">
-                        {classe ? `${classe} · ` : ''}Supprimé le {e.deleted_at ? fmtDate(new Date(e.deleted_at)) : '—'}
+                        {e.classe_id ? (classe ? `${classe} · ` : '') : 'Sans classe · '}{accorde('Supprimé', e.sexe)} le {e.deleted_at ? fmtDate(new Date(e.deleted_at)) : '—'}
                         {ech && (
                           <span className={ech.restant <= 3 ? 'font-medium text-rose-600' : ''}>
-                            {' · '}{ech.restant > 0
-                              ? `suppression définitive le ${fmtDate(ech.fin)} (dans ${nbJours(ech.restant)})`
-                              : 'suppression définitive imminente'}
+                            {' · '}{ech.passee
+                              ? 'suppression définitive imminente'
+                              : `suppression définitive le ${fmtDate(ech.fin)} (${ech.restant > 0 ? `dans ${nbJours(ech.restant)}` : 'aujourd’hui'})`}
                           </span>
                         )}
                       </p>
