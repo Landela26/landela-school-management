@@ -80,13 +80,38 @@ Conserver les cookies de session et CSRF, puis envoyer le cookie et l’en-tête
 
 Une requête est traitée comme venant du frontend lorsque son en-tête `Origin` ou `Referer` correspond à un domaine de `SANCTUM_STATEFUL_DOMAINS`. Elle utilise alors la session, et toute requête mutative (`POST`, `PUT`, `DELETE`) sans jeton CSRF valide reçoit `419`. En production, ajouter le domaine du frontend à `SANCTUM_STATEFUL_DOMAINS`.
 
-Les autres clients (lecteur NFC, scripts) s’authentifient avec un jeton `Authorization: Bearer <jeton>`, sans session ni CSRF. Sans origine autorisée, aucune session n’est ouverte : `POST /auth/login` répond `403`.
+Les autres clients (terminal de pointage, scripts) s’authentifient avec un jeton `Authorization: Bearer <jeton>`, sans session ni CSRF. Sans origine autorisée, aucune session n’est ouverte : `POST /auth/login` répond `403`.
 
 Pour tester la session avec Postman, ajouter l’en-tête `Origin: http://localhost:5173` et recopier le cookie `XSRF-TOKEN` (décodé) dans `X-XSRF-TOKEN`.
 
 #### Comptes désactivés
 
 Un compte avec `actif = false` ne peut pas se connecter (`403`). Une session ou un jeton déjà ouvert est refusé sur toutes les routes protégées (`401`). Message : `"Ce compte est désactivé. Contactez l’administrateur."`.
+
+#### Clé d’un terminal de pointage
+
+Un terminal a sa propre clé, un jeton Sanctum limité à la capacité `nfc:scan`. Elle ouvre seulement :
+
+- `POST /nfc/scan` ;
+- `GET /nfc/cards`.
+
+Toutes les autres routes protégées lui répondent `403` :
+
+```json
+{
+  "success": false,
+  "message": "Cette clé d’accès est limitée au pointage."
+}
+```
+
+Les sessions du front et les jetons sans restriction ne sont pas concernés. La clé se crée et se révoque sur le serveur, depuis `backend` :
+
+```bash
+php artisan terminals:create-key portail
+php artisan terminals:revoke-key portail
+```
+
+`portail` est le nom du terminal (100 caractères au plus, majuscules et minuscules confondues), et un terminal n’a qu’une clé à la fois. Elle est rattachée au compte `admin`, ou à celui donné par `--compte=` (nom d’utilisateur ou e-mail), sans en recevoir les droits. Elle n’expire pas et n’est affichée qu’à la création. Une clé révoquée, ou rattachée à un compte désactivé, reçoit `401`.
 
 ### `POST /auth/login`
 
@@ -559,7 +584,7 @@ Réponse `200` :
 }
 ```
 
-Chaque élément expose `id` (identifiant de la carte), `uid` (UID enregistré), `numero` (numéro de carte) et `statut` (`actif` ou `inactif`). Si aucune carte n’existe, l’API renvoie `200` avec `data: []`. Cette route requiert une session authentifiée; elle n’est pas réservée aux administrateurs.
+Chaque élément expose `id` (identifiant de la carte), `uid` (UID enregistré), `numero` (numéro de carte) et `statut` (`actif` ou `inactif`). Si aucune carte n’existe, l’API renvoie `200` avec `data: []`. Cette route requiert une session authentifiée ou un jeton (y compris la clé d’un terminal) ; elle n’est pas réservée aux administrateurs.
 
 ### `GET /nfc/cards/{uid}/verify`
 
@@ -675,7 +700,7 @@ Pour obtenir un `409`, envoyez un UID valide qui appartient à une carte déjà 
 
 ### `POST /nfc/scan`
 
-Enregistre un pointage à partir d’un UID NFC. Cette route requiert une session authentifiée, mais pas un rôle administrateur. Le corps est JSON :
+Enregistre un pointage à partir d’un UID NFC. Cette route requiert une session authentifiée ou un jeton (y compris la clé d’un terminal), mais pas un rôle administrateur. Le corps est JSON :
 
 ```json
 {
@@ -833,6 +858,8 @@ php artisan test
 Les tests feature existants les plus proches couvrent la suppression/restauration des élèves, les autorisations et le classement des retards.
 
 ## 10. Inventaire des routes
+
+La clé d’un terminal de pointage n’ouvre que `POST /nfc/scan` et `GET /nfc/cards` (voir la section 2).
 
 | Méthode | Route | Authentification | Fonction |
 | --- | --- | --- | --- |
