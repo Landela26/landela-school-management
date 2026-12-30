@@ -1,6 +1,7 @@
 import api from './api'
 import { getAllStudents } from './studentService'
 import { latestPerStudent } from '../utils/attendance'
+import { parNom } from '../utils/eleve'
 import { fetchAllPages } from '../utils/fetchAll'
 
 // Mock via VITE_USE_MOCKS tant que le backend F08 (POST/GET /api/attendances)
@@ -43,15 +44,20 @@ const MOCK_ROSTER = {
   ],
 }
 
+// Mêmes numéros que les classes mock de classeService.
+const MOCK_NOMS = { 1: '6ème A', 2: '6ème B', 3: '5ème A' }
+
 const fullName = (e) => [e.nom, e.postnom, e.prenom].filter(Boolean).join(' ')
 
 /**
- * Élèves d'une classe pour le pointage, avec le statut déjà pointé ce jour (le cas échéant).
- * @param {Object} params - { classe, date }
+ * Élèves d'une classe pour le pointage, par ordre alphabétique, avec le statut déjà pointé ce jour (le cas échéant).
+ * La classe est désignée par son numéro : deux classes peuvent porter le même nom.
+ * @param {Object} params - { classeId, date }
  */
-export async function getRoster({ classe, date } = {}) {
+export async function getRoster({ classeId, date } = {}) {
   if (USE_MOCKS) {
     await delay(300)
+    const classe = MOCK_NOMS[classeId]
     const eleves = MOCK_ROSTER[classe] || []
     const data = eleves.map((e) => {
       const deja = MOCK_ATTENDANCES.find(
@@ -61,21 +67,21 @@ export async function getRoster({ classe, date } = {}) {
     })
     return { success: true, data }
   }
-  // L'endpoint /students ne filtre pas (encore) par classe côté back :
-  // on récupère tout et on filtre par nom de classe côté client.
   const [eleves, statuts] = await Promise.all([
-    getAllStudents(),
-    getDayStatuses({ classe, date }),
+    getAllStudents({ classe_id: classeId }),
+    getDayStatuses({ classeId, date }),
   ])
+  // Un back plus ancien ignore `classe_id` et renvoie tous les élèves : on vérifie.
   const data = eleves.data
-    .filter((e) => (e.classe?.nom_classe || '') === classe)
+    .filter((e) => String(e.classe_id) === String(classeId))
+    .sort(parNom)
     .map((e) => ({ ...e, statut_actuel: statuts[e.id_eleve] || null }))
   return { success: true, data }
 }
 
 /** Statuts déjà enregistrés pour une classe à une date : { id_eleve: statut }. */
-export async function getDayStatuses({ classe, date }) {
-  const res = await getAllAttendances({ classe, date })
+export async function getDayStatuses({ classeId, date }) {
+  const res = await getAllAttendances({ class_id: classeId, date })
   return Object.fromEntries(
     latestPerStudent(res.data)
       .filter((a) => a.id_eleve != null)

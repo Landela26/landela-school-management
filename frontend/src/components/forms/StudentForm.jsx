@@ -8,6 +8,7 @@ import {
   X,
 } from 'lucide-react'
 
+import { libelleClasse } from '../../utils/classe'
 import { maxBirthDate } from '../../utils/studentValidation'
 
 const labelClass = 'mb-2 block text-sm font-medium text-slate-700'
@@ -129,7 +130,7 @@ export default function StudentForm({
                   <option value="">Sélectionner une classe</option>
                   {classes.map((c) => (
                     <option key={c.id_classe} value={c.id_classe}>
-                      {c.nom_classe}{c.niveau ? ` — ${c.niveau}` : ''}
+                      {libelleClasse(c)}{c.niveau ? ` — ${c.niveau}` : ''}
                     </option>
                   ))}
                 </select>

@@ -171,7 +171,7 @@ export default function ClassesList() {
           "Indiquez deux années qui se suivent (ex. 2025-2026).";
     }
 
-    // Doublons : le back ne les refuse pas encore.
+    // Doublons : le back les refuse aussi ; ici, la réponse est immédiate.
     const autres = classes.filter((c) => c.id_classe !== editing?.id_classe);
     const pareil = (a, b) => normalizeText(a) === normalizeText(b);
     if (!errs.code_classe && autres.some((c) => pareil(c.code_classe, form.code_classe)))
@@ -222,9 +222,14 @@ export default function ClassesList() {
           mapped[f] = Array.isArray(m) ? m[0] : m;
         });
         setFieldErrors(mapped);
-        setFormError(
-          apiErrorMessage(err, "Veuillez corriger les informations."),
-        );
+        // En haut, seulement ce qui n'est pas déjà affiché sous un champ.
+        const champs = Object.keys(mapped);
+        const horsFormulaire = champs.find((f) => !(f in EMPTY_FORM));
+        if (horsFormulaire) setFormError(mapped[horsFormulaire]);
+        else if (champs.length === 0)
+          setFormError(
+            apiErrorMessage(err, "Veuillez corriger les informations."),
+          );
       } else {
         setFormError(
           apiErrorMessage(err, "Une erreur est survenue. Veuillez réessayer."),
@@ -372,7 +377,7 @@ export default function ClassesList() {
                           <div className="flex justify-end gap-2">
                             <button
                               type="button"
-                              onClick={() => navigate(`/presences/pointage?classe=${encodeURIComponent(c.nom_classe)}`)}
+                              onClick={() => navigate(`/presences/pointage?classe=${c.id_classe}`)}
                               className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 px-3 text-sm font-medium text-navy transition hover:border-navy hover:bg-navy/5"
                             >
                               <ClipboardCheck size={16} />Pointer

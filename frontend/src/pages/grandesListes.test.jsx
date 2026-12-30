@@ -56,7 +56,7 @@ test('liste d’une classe : montre les élèves de la dernière page', async ()
 
 test('pointage : la classe entière peut être pointée', async () => {
   fakeServer({ ...commun, 'GET /attendances': (_b, c) => paginated([], c.params) })
-  ouvrir('/p?classe=5%C3%A8me%20A', '/p', <PointagePage />)
+  ouvrir('/p?classe=2', '/p', <PointagePage />)
   expect(await screen.findByText('Prenom4')).toBeInTheDocument()
   expect(screen.getByText(/\/ 247/)).toBeInTheDocument()
 })

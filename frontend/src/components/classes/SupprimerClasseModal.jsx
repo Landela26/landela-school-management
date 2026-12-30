@@ -8,9 +8,9 @@ import { getAllStudents } from '../../services/studentService'
 import { apiErrorMessage } from '../../utils/apiError'
 
 /**
- * Confirmation de suppression d'une classe. Le back accepte de supprimer une
- * classe qui a des élèves : ils ne sont alors plus dans aucune liste. On vérifie
- * donc d'abord qu'elle est vide ; dans le doute, la suppression reste bloquée.
+ * Confirmation de suppression d'une classe. Le back refuse (409) si elle a encore
+ * des élèves. On le vérifie d'abord, pour l'expliquer avant le clic ; dans le
+ * doute, la suppression reste bloquée.
  */
 export default function SupprimerClasseModal({ classe, onClose, onDeleted }) {
   const navigate = useNavigate()

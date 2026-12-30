@@ -39,7 +39,7 @@ function serveur(autres = {}) {
 
 const attendre = (ms) => act(() => vi.advanceTimersByTimeAsync(ms))
 const afficher = (page, url = '/') => render(<MemoryRouter initialEntries={[url]}>{page}</MemoryRouter>)
-const pointage = () => afficher(<PointagePage />, '/presences/pointage?classe=6%C3%A8me%20A')
+const pointage = () => afficher(<PointagePage />, '/presences/pointage?classe=1')
 const ligne = async (prenom) => within((await screen.findByText(prenom)).closest('li'))
 const compteur = () => screen.queryByText(/\d+ élèves pointé/)?.textContent.replace(/\s+/g, ' ')
 const cacher = (hidden) => {
