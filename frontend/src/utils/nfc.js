@@ -20,9 +20,13 @@ export function withActiveCard(eleve, uid) {
   return { ...eleve, attributions_cartes: [{ statut: 'actif', carte: { uid } }, ...previous] }
 }
 
-/** Nettoie une saisie : retire espaces, « : » et « - », passe en majuscules. */
+// Mêmes règles que le back (CarteNfc, AssignNfcCardRequest).
+const UID_MIN = 8
+const UID_MAX = 36
+
+/** Nettoie une saisie : retire espaces, « : », « . » et « - », passe en majuscules. */
 export function normalizeUid(value) {
-  return String(value || '').replace(/[\s:-]/g, '').toUpperCase()
+  return String(value || '').replace(/[\s:.-]/g, '').toUpperCase()
 }
 
 /**
@@ -32,11 +36,9 @@ export function normalizeUid(value) {
 export function validateUid(uid) {
   if (!uid) return 'Saisissez l’identifiant de la carte.'
   if (!/^[0-9A-F]+$/.test(uid)) return 'L’identifiant ne contient que des chiffres et des lettres de A à F.'
-  // Même règle que le back (AssignNfcCardRequest) : 8 à 255 caractères hexadécimaux.
-  // Un octet s'écrit sur 2 caractères : une longueur impaire est une faute de saisie,
-  // que le back accepterait en créant une carte qui n'existe pas.
-  if (uid.length < 8) return 'L’identifiant doit contenir au moins 8 caractères.'
-  if (uid.length > 255) return 'L’identifiant ne peut pas dépasser 255 caractères.'
+  if (uid.length < UID_MIN) return `L’identifiant doit contenir au moins ${UID_MIN} caractères.`
+  if (uid.length > UID_MAX) return `L’identifiant ne peut pas dépasser ${UID_MAX} caractères.`
+  // Un octet s'écrit sur 2 caractères : une longueur impaire est une faute de saisie.
   if (uid.length % 2 !== 0) return 'L’identifiant est incomplet ou mal recopié : vérifiez chaque caractère.'
   return null
 }

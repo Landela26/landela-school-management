@@ -35,10 +35,15 @@ function AttribuerModal({ open, onClose, eleve, currentUid: liveUid, onDone }) {
     const clean = normalizeUid(uid)
     const msg = validateUid(clean)
     if (msg) { refuser(msg); return }
-    if (clean === currentUid) { refuser('Cette carte est déjà celle de l’élève.'); return }
     setSaving(true); setError('')
     try {
       const res = await assignCard({ studentId: eleve.id_eleve, uid: clean })
+      // C'est le serveur qui le dit : la carte a pu changer dans un autre onglet.
+      if (clean === currentUid && !res?.data?.replaced) {
+        setSaving(false)
+        refuser('Cette carte est déjà celle de l’élève.')
+        return
+      }
       onDone(clean, res)
     } catch (err) {
       setSaving(false)
@@ -52,16 +57,18 @@ function AttribuerModal({ open, onClose, eleve, currentUid: liveUid, onDone }) {
     <Modal open={open} onClose={() => !saving && onClose()} title={currentUid ? 'Remplacer la carte' : 'Attribuer une carte'} maxWidth="max-w-md">
       <form onSubmit={submit} className="space-y-4 px-5 py-5" noValidate>
         <p className="text-sm leading-6 text-slate-600">
-          Carte de <span className="font-semibold text-slate-900">{nom}</span>. Scannez la carte avec le lecteur,
-          ou saisissez son identifiant.
+          Saisissez le numéro de la carte de <span className="font-semibold text-slate-900">{nom}</span>.
         </p>
 
         <div className="space-y-1.5">
           <label htmlFor="nfc-uid" className="text-sm font-medium text-slate-700">Identifiant de la carte (UID)</label>
           <input id="nfc-uid" ref={uidRef} value={uid} autoComplete="off" spellCheck={false} readOnly={saving}
             onChange={(e) => { setUid(e.target.value.toUpperCase()); setError('') }}
-            placeholder="Ex. 04AABBCCDDEE01" aria-invalid={Boolean(error)} aria-describedby={error ? 'nfc-uid-err' : undefined}
+            placeholder="Ex. 04AABBCCDDEE01" aria-invalid={Boolean(error)} aria-describedby={error ? 'nfc-uid-err nfc-uid-aide' : 'nfc-uid-aide'}
             className={inputCls} />
+          <p id="nfc-uid-aide" className="text-xs leading-5 text-slate-500">
+            Avec un lecteur qui écrit comme un clavier, passez simplement la carte : le numéro s’écrit tout seul.
+          </p>
         </div>
 
         {currentUid && (

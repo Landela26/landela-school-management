@@ -31,13 +31,14 @@ test.each([
   ['04aabbccddee01', '04AABBCCDDEE01'],
   ['04:AA:BB:CC:DD:EE:01', '04AABBCCDDEE01'],
   [' 04-AA BB-CC DD EE 01\n', '04AABBCCDDEE01'],
+  ['04.AA.BB.CC.DD.EE.01', '04AABBCCDDEE01'],
   [null, ''],
 ])('normalizeUid(%j) donne %j', (saisie, attendu) => {
   expect(normalizeUid(saisie)).toBe(attendu)
 })
 
 describe('validateUid', () => {
-  test.each([['04AABBCC'], ['04AABBCCDDEE01'], ['04AABBCCDDEE01112233']])('accepte %s', (uid) => {
+  test.each([['04AABBCC'], ['04AABBCCDDEE01'], ['04AABBCCDDEE01112233'], ['AB'.repeat(18)]])('accepte %s', (uid) => {
     expect(validateUid(uid)).toBeNull()
   })
 
@@ -45,7 +46,7 @@ describe('validateUid', () => {
     ['vide', '', /saisissez/i],
     ['hors hexadécimal', '04AABBCCDDEEZZ', /chiffres et des lettres/i],
     ['trop court', '04AABB', /au moins 8/i],
-    ['trop long', 'A'.repeat(256), /255/],
+    ['trop long', 'AB'.repeat(19), /36/],
     ['un caractère oublié', '04AABBCCDDEE0', /incomplet/i],
   ])('refuse un identifiant %s', (_cas, uid, message) => {
     expect(validateUid(uid)).toMatch(message)
