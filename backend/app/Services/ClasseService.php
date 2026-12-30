@@ -41,4 +41,24 @@ class ClasseService
             return $classe->fresh();
         });
     }
+
+    /**
+     * Supprime une classe sans élève.
+     *
+     * @return int Nombre d'élèves qui empêchent la suppression (0 : classe supprimée).
+     */
+    public function supprimer(Classe $classe): int
+    {
+        return DB::transaction(function () use ($classe): int {
+            $effectif = $classe->eleves()->count();
+
+            if ($effectif === 0) {
+                // Les élèves de la corbeille ne doivent pas revenir dans une classe supprimée.
+                $classe->eleves()->onlyTrashed()->update(['classe_id' => null]);
+                $classe->delete();
+            }
+
+            return $effectif;
+        });
+    }
 }

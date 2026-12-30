@@ -84,7 +84,14 @@ class ClasseController extends Controller
             ], 404);
         }
 
-        $classe->delete();
+        $effectif = $this->classeService->supprimer($classe);
+
+        if ($effectif > 0) {
+            return response()->json([
+                'success' => false,
+                'message' => "Cette classe a encore {$effectif} élève(s). Changez-les de classe avant de la supprimer.",
+            ], 409);
+        }
 
         return response()->json([
             'success' => true,
