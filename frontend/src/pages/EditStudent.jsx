@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Loader2 } from 'lucide-react'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { AlertCircle, ArrowLeft, Loader2 } from 'lucide-react'
 
-import { getStudent, updateStudent } from '../services/studentService'
+import { getStudent, photoUrl, updateStudent } from '../services/studentService'
 import { getClasses } from '../services/classeService'
 import StudentForm from '../components/forms/StudentForm'
 import { apiErrorMessage, formErrors } from '../utils/apiError'
@@ -16,6 +16,7 @@ const emptyForm = {
 
 export default function EditStudent() {
   const navigate = useNavigate()
+  const location = useLocation()
   const { id } = useParams()
 
   const [form, setForm] = useState(emptyForm)
@@ -24,6 +25,9 @@ export default function EditStudent() {
   const [success, setSuccess] = useState('')
   const [loading, setLoading] = useState(false)
   const [initialLoading, setInitialLoading] = useState(true)
+  const [loadError, setLoadError] = useState(null) // { message, introuvable } : pas de formulaire à afficher
+  const [essai, setEssai] = useState(0)
+  const [photo, setPhoto] = useState(null) // photo déjà enregistrée
   const [classes, setClasses] = useState([])
 
   useEffect(() => {
@@ -33,13 +37,16 @@ export default function EditStudent() {
   }, [])
 
   useEffect(() => {
+    let actif = true
     const loadStudent = async () => {
       try {
         setInitialLoading(true)
-        setError('')
+        setLoadError(null)
         const response = await getStudent(id)
         const student = response?.data || response
         if (!student) throw new Error('Élève introuvable.')
+        if (!actif) return
+        setPhoto(student.photo || null)
         setForm({
           nom: student.nom || '',
           postnom: student.postnom || '',
@@ -51,14 +58,19 @@ export default function EditStudent() {
           classe_id: student.classe_id ? String(student.classe_id) : '',
         })
       } catch (err) {
+        if (!actif) return
         console.error('Erreur chargement élève :', err)
-        setError(apiErrorMessage(err, 'Impossible de charger les informations de l’élève.'))
+        setLoadError({
+          message: apiErrorMessage(err, 'Impossible de charger les informations de l’élève.'),
+          introuvable: err.response?.status === 404, // réessayer ne servirait à rien
+        })
       } finally {
-        setInitialLoading(false)
+        if (actif) setInitialLoading(false)
       }
     }
     if (id) loadStudent()
-  }, [id])
+    return () => { actif = false }
+  }, [id, essai])
 
   const handleChange = (event) => {
     const { name, value, type, files } = event.target
@@ -102,6 +114,11 @@ export default function EditStudent() {
 
       const response = await updateStudent(id, formData)
       setSuccess(response?.message || 'Les informations de l’élève ont été mises à jour.')
+      // La photo est enregistrée : elle ne doit pas repartir au prochain envoi.
+      setPhoto(response?.data?.photo ?? photo)
+      setForm((prev) => ({ ...prev, photo: null }))
+      const fileInput = document.getElementById('photo')
+      if (fileInput) fileInput.value = ''
     } catch (err) {
       console.error('Erreur modification élève :', err)
       const refus = formErrors(err, form, 'Impossible de modifier l’élève.')
@@ -112,7 +129,11 @@ export default function EditStudent() {
     }
   }
 
-  const handleCancel = () => navigate('/eleves')
+  // Retour à la page d'avant (la fiche). Par un lien direct, il n'y en a pas : on ouvre la fiche.
+  const handleCancel = () => {
+    if (location.key !== 'default') navigate(-1)
+    else navigate(`/eleves/eleve/${id}`, { replace: true })
+  }
 
   if (initialLoading) {
     return (
@@ -125,10 +146,28 @@ export default function EditStudent() {
     )
   }
 
+  // Un formulaire vide pourrait être rempli et écraser les vraies informations.
+  if (loadError) {
+    return (
+      <div className="mx-auto max-w-3xl p-6 md:p-8">
+        <div className="flex min-h-[300px] flex-col items-center justify-center rounded-lg border border-slate-200 bg-white px-6 text-center shadow-sm">
+          <AlertCircle className="mb-4 h-11 w-11 text-rose-500" />
+          <p className="mb-6 max-w-sm text-sm leading-6 text-slate-500">{loadError.message}</p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <button type="button" onClick={() => navigate('/eleves')} className="rounded-md border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50">Retour aux classes</button>
+            {!loadError.introuvable && (
+              <button type="button" onClick={() => setEssai((n) => n + 1)} className="rounded-md bg-navy px-4 py-2.5 text-sm font-medium text-white transition hover:bg-navy-dark">Réessayer</button>
+            )}
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="mx-auto max-w-3xl p-6 md:p-8">
       <div className="mb-6 flex items-center gap-3">
-        <button type="button" onClick={handleCancel} aria-label="Retour à la liste"
+        <button type="button" onClick={handleCancel} aria-label="Retour à la fiche"
           className="flex h-9 w-9 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 hover:text-slate-800">
           <ArrowLeft size={18} />
         </button>
@@ -149,6 +188,7 @@ export default function EditStudent() {
         onCancel={handleCancel}
         onDismissSuccess={() => setSuccess('')}
         classes={classes}
+        photoActuelle={photoUrl(photo)}
         successTitle="Élève mis à jour"
         errorTitle="Impossible de modifier l’élève"
         submitLabel="Enregistrer les modifications"

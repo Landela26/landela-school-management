@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   CalendarDays,
   CheckCircle2,
@@ -41,11 +41,14 @@ export default function StudentForm({
   onCancel,
   onDismissSuccess,
   classes = null,
+  photoActuelle = null,
   successTitle = 'Élève enregistré',
   errorTitle = 'Impossible d’enregistrer l’élève',
   submitLabel = 'Enregistrer l’élève',
   submittingLabel = 'Enregistrement...',
 }) {
+  const [photoKo, setPhotoKo] = useState(null) // adresse d'une photo introuvable sur le serveur
+  const photoVisible = !form.photo && photoActuelle && photoActuelle !== photoKo
   const formRef = useRef(null)
   const bandeauRef = useRef(null)
   const aMontrer = useRef(false) // envoi fait, résultat pas encore montré
@@ -192,11 +195,15 @@ export default function StudentForm({
             className={`relative mt-6 flex cursor-pointer flex-col items-center justify-center rounded-md border-2 border-dashed p-8 text-center transition ${
               fieldErrors.photo ? 'border-rose-300 bg-rose-50' : 'border-slate-200 hover:border-navy hover:bg-slate-50'
             }`}>
-            <div className="flex h-11 w-11 items-center justify-center rounded-md border border-slate-200 bg-white text-navy">
-              <ImagePlus size={20} />
-            </div>
+            {photoVisible ? (
+              <img src={photoActuelle} onError={() => setPhotoKo(photoActuelle)} alt="Photo actuelle" className="h-20 w-20 rounded-full object-cover" />
+            ) : (
+              <div className="flex h-11 w-11 items-center justify-center rounded-md border border-slate-200 bg-white text-navy">
+                <ImagePlus size={20} />
+              </div>
+            )}
             <p className="mt-3 text-sm font-medium text-slate-900">
-              {form.photo ? form.photo.name : 'Sélectionner une photo'}
+              {form.photo ? form.photo.name : photoVisible ? 'Changer la photo' : 'Sélectionner une photo'}
             </p>
             <p className="mt-1 text-xs text-slate-500">JPG, JPEG, PNG ou WEBP — maximum 2 Mo</p>
             <input id="photo" name="photo" {...erreur('photo')} type="file" accept=".jpg,.jpeg,.png,.webp"
