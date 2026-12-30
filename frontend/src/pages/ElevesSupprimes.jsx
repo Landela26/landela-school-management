@@ -7,6 +7,7 @@ import useGracePeriod from '../hooks/useGracePeriod'
 import { getClasses } from '../services/classeService'
 import { getDeletedStudents, restoreStudent } from '../services/studentService'
 import { apiErrorMessage } from '../utils/apiError'
+import { nbJours } from '../utils/text'
 
 const DAY = 24 * 60 * 60 * 1000
 const fmtDate = (d) => d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
@@ -87,7 +88,7 @@ export default function ElevesSupprimes() {
         <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 md:text-3xl">Élèves supprimés</h1>
         <p className="mt-1.5 text-sm text-slate-500">
           {graceDays
-            ? `Un élève supprimé peut être réintégré pendant ${graceDays} jours. Passé ce délai, la suppression est définitive.`
+            ? `Un élève supprimé peut être réintégré pendant ${nbJours(graceDays)}. Passé ce délai, la suppression est définitive.`
             : 'Un élève supprimé peut être réintégré pendant la période définie dans les Paramètres.'}
         </p>
       </div>
@@ -141,7 +142,7 @@ export default function ElevesSupprimes() {
                         {ech && (
                           <span className={ech.restant <= 3 ? 'font-medium text-rose-600' : ''}>
                             {' · '}{ech.restant > 0
-                              ? `suppression définitive le ${fmtDate(ech.fin)} (dans ${ech.restant} jour${ech.restant > 1 ? 's' : ''})`
+                              ? `suppression définitive le ${fmtDate(ech.fin)} (dans ${nbJours(ech.restant)})`
                               : 'suppression définitive imminente'}
                           </span>
                         )}

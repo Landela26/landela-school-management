@@ -10,6 +10,7 @@ import { deleteStudent, getStudent, photoUrl } from '../services/studentService'
 import { getClasses } from '../services/classeService'
 import { getAllAttendances } from '../services/attendanceService'
 import { apiErrorMessage } from '../utils/apiError'
+import { nbJours } from '../utils/text'
 import { toDateInput } from '../utils/date'
 import { computeAge } from '../utils/studentValidation'
 
@@ -283,7 +284,7 @@ export default function EleveDetail() {
           <p className="rounded-md bg-slate-50 px-3 py-2.5 text-sm leading-6 text-slate-600">
             Vous pourrez le réintégrer depuis « Élèves supprimés »
             {graceDays
-              ? <> pendant <span className="font-semibold text-slate-900">{graceDays} jours</span>. Passé ce délai, la suppression sera définitive.</>
+              ? <> pendant <span className="font-semibold text-slate-900">{nbJours(graceDays)}</span>. Passé ce délai, la suppression sera définitive.</>
               : <>, pendant la période définie dans les Paramètres.</>}
           </p>
           {deleteError && (
