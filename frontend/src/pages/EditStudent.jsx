@@ -5,7 +5,7 @@ import { ArrowLeft, Loader2 } from 'lucide-react'
 import { getStudent, updateStudent } from '../services/studentService'
 import { getClasses } from '../services/classeService'
 import StudentForm from '../components/forms/StudentForm'
-import { apiErrorMessage } from '../utils/apiError'
+import { apiErrorMessage, formErrors } from '../utils/apiError'
 import { toDateInput } from '../utils/date'
 import { validateBirthDate, validatePhoto } from '../utils/studentValidation'
 
@@ -104,13 +104,9 @@ export default function EditStudent() {
       setSuccess(response?.message || 'Les informations de l’élève ont été mises à jour.')
     } catch (err) {
       console.error('Erreur modification élève :', err)
-      if (err.response?.status === 422) {
-        const backendErrors = err.response?.data?.errors || {}
-        setFieldErrors(Object.fromEntries(
-          Object.entries(backendErrors).map(([field, messages]) => [field, [messages].flat()[0]]),
-        ))
-      }
-      setError(apiErrorMessage(err, 'Impossible de modifier l’élève.'))
+      const refus = formErrors(err, form, 'Impossible de modifier l’élève.')
+      setFieldErrors(refus.champs)
+      setError(refus.message)
     } finally {
       setLoading(false)
     }
