@@ -45,6 +45,11 @@ class Utilisateur extends Authenticatable
      */
     protected $authPasswordName = 'mot_de_passe';
 
+    public function estAdministrateur(): bool
+    {
+        return in_array($this->role, ['admin', 'super_admin'], true);
+    }
+
     /**
      * Personnel lié.
      */
