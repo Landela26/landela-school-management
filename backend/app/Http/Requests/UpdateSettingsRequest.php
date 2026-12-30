@@ -19,6 +19,7 @@ class UpdateSettingsRequest extends FormRequest
                 'required_without:late_after',
                 'integer',
                 'min:1',
+                'max:3650',
             ],
         ];
     }
@@ -31,6 +32,7 @@ class UpdateSettingsRequest extends FormRequest
             'student_deletion_delay_days.required_without' => 'Le délai de suppression est obligatoire si le seuil de retard n’est pas renseigné.',
             'student_deletion_delay_days.integer' => 'Le délai de suppression doit être un nombre entier de jours.',
             'student_deletion_delay_days.min' => 'Le délai de suppression doit être d’au moins un jour.',
+            'student_deletion_delay_days.max' => 'Le délai de suppression ne peut pas dépasser 3650 jours (10 ans).',
         ];
     }
 
