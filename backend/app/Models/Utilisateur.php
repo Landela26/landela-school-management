@@ -40,12 +40,10 @@ class Utilisateur extends Authenticatable
     ];
 
     /**
-     * Colonne utilisée comme mot de passe par Laravel.
+     * Colonne utilisée comme mot de passe par Laravel, y compris lorsqu'il
+     * rechiffre le mot de passe à la connexion.
      */
-    public function getAuthPassword()
-    {
-        return $this->mot_de_passe;
-    }
+    protected $authPasswordName = 'mot_de_passe';
 
     /**
      * Personnel lié.

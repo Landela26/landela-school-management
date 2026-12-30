@@ -76,6 +76,18 @@ GET http://localhost:8000/sanctum/csrf-cookie
 
 Conserver les cookies de session et CSRF, puis envoyer le cookie et l’en-tête `X-XSRF-TOKEN` pour les requêtes mutatives, notamment depuis une SPA sur un autre port/origine. Le frontend utilise `withCredentials` et `withXSRFToken`.
 
+#### Protection CSRF
+
+Une requête est traitée comme venant du frontend lorsque son en-tête `Origin` ou `Referer` correspond à un domaine de `SANCTUM_STATEFUL_DOMAINS`. Elle utilise alors la session, et toute requête mutative (`POST`, `PUT`, `DELETE`) sans jeton CSRF valide reçoit `419`. En production, ajouter le domaine du frontend à `SANCTUM_STATEFUL_DOMAINS`.
+
+Les autres clients (lecteur NFC, scripts) s’authentifient avec un jeton `Authorization: Bearer <jeton>`, sans session ni CSRF. Sans origine autorisée, aucune session n’est ouverte : `POST /auth/login` répond `403`.
+
+Pour tester la session avec Postman, ajouter l’en-tête `Origin: http://localhost:5173` et recopier le cookie `XSRF-TOKEN` (décodé) dans `X-XSRF-TOKEN`.
+
+#### Comptes désactivés
+
+Un compte avec `actif = false` ne peut pas se connecter (`403`). Une session ou un jeton déjà ouvert est refusé sur toutes les routes protégées (`401`). Message : `"Ce compte est désactivé. Contactez l’administrateur."`.
+
 ### `POST /auth/login`
 
 Requête :
@@ -110,6 +122,12 @@ Réponse `200` :
 ```
 
 Identifiants incorrects : `401`, `{"success":false,"message":"Email ou mot de passe incorrect."}`. Une validation incorrecte renvoie `422` et des erreurs indexées par champ en chaînes, par exemple `"email": "L’adresse email est obligatoire."`.
+
+Autres refus :
+
+- `403` : compte désactivé (indiqué seulement si le mot de passe est correct), ou requête sans origine autorisée.
+- `419` : jeton CSRF absent ou expiré.
+- `429` : trop de tentatives. Au maximum 5 essais ratés par minute pour un même e-mail et une même adresse IP, et 20 par adresse IP. L’en-tête `Retry-After` donne le délai en secondes.
 
 ### `GET /auth/me`
 
