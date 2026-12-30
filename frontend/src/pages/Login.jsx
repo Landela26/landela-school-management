@@ -7,7 +7,7 @@ import "./Login.css";
 
 function Login() {
   const navigate = useNavigate();
-  const { login, isAuthenticated } = useAuth();
+  const { login, isAuthenticated, sessionExpiree } = useAuth();
 
   const [formData, setFormData] = useState({
     email: "",
@@ -121,6 +121,12 @@ function Login() {
       setIsSubmitting(false);
     }
   };
+
+  const message =
+    errors.general ||
+    (sessionExpiree && !isSubmitting
+      ? "Votre session a expiré. Reconnectez-vous."
+      : "");
 
   return (
     <main className="login-page">
@@ -243,13 +249,13 @@ function Login() {
             </div>
 
             {/* MESSAGE GLOBAL */}
-            {errors.general && (
+            {message && (
               <div className="general-error" role="alert" aria-live="polite">
                 <span className="error-icon" aria-hidden="true">
                   !
                 </span>
 
-                <span>{errors.general}</span>
+                <span>{message}</span>
               </div>
             )}
 
