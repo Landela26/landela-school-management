@@ -13,6 +13,15 @@ class CarteNfc extends Model
     /** Longueur de la colonne `uid` (char(36)). */
     public const UID_MAX_LENGTH = 36;
 
+    /** Des paires de chiffres hexadécimaux : un UID est une suite d'octets. */
+    public const UID_PATTERN = '/\A(?:[A-F0-9]{2})+\z/';
+
+    /** Retire les seuls séparateurs habituels : une faute de frappe doit rester visible. */
+    public static function normaliserUid(string $uid): string
+    {
+        return strtoupper(preg_replace('/[\s:.\-]/', '', $uid) ?? '');
+    }
+
     protected $table = 'cartes_nfc';
 
     public $timestamps = false;
