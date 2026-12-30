@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Eleve;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class EleveService
 {
@@ -65,7 +66,9 @@ class EleveService
      */
     public function modifier(Eleve $eleve, array $donnees): Eleve
     {
-        return DB::transaction(function () use ($eleve, $donnees) {
+        $anciennePhoto = $eleve->photo;
+
+        DB::transaction(function () use ($eleve, $donnees): void {
             if (
                 isset($donnees['photo']) &&
                 $donnees['photo'] instanceof UploadedFile
@@ -86,8 +89,14 @@ class EleveService
             }
 
             $eleve->save();
-
-            return $eleve;
         });
+
+        // La photo remplacée n'est plus affichée nulle part.
+        if ($anciennePhoto && $anciennePhoto !== $eleve->photo) {
+            Storage::disk('public')->delete($anciennePhoto);
+        }
+
+        // La classe chargée avant la modification n'est peut-être plus la bonne.
+        return $eleve->load(['classe', 'attributionsCartes.carte']);
     }
 }

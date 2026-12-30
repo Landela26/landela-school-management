@@ -203,7 +203,7 @@ Réponse `200` :
 
 L’ajout et la modification sont réservés aux rôles `admin` et `super_admin`, comme la création, la modification et la suppression des classes (`403` sinon).
 
-Un élève avec le même `nom`, `postnom`, `prenom` et la même date de naissance est refusé (`422` sur `nom`), sans tenir compte de la casse, des accents ni des espaces.
+Un élève avec le même `nom`, `postnom`, `prenom` et la même date de naissance est refusé (`422` sur `nom`), sans tenir compte de la casse, des accents ni des espaces. La modification applique les mêmes contrôles ; le doublon n’y est vérifié que si le nom ou la date de naissance change. Une photo remplacée est supprimée du disque.
 
 Toutes les routes élèves exigent une authentification. Les opérations F12 de suppression, liste des supprimés et restauration sont en plus réservées aux rôles `admin` et `super_admin`.
 
