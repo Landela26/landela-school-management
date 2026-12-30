@@ -31,6 +31,7 @@ class EleveController extends Controller
      * - date de naissance
      * - adresse
      * - statut
+     * - classe_id
      */
     public function index(Request $request): JsonResponse
     {
@@ -101,6 +102,10 @@ class EleveController extends Controller
 
         if ($statut !== '') {
             $query->where('statut', $statut);
+        }
+
+        if ($request->filled('classe_id')) {
+            $query->where('classe_id', $request->integer('classe_id'));
         }
 
         /*

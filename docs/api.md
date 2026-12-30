@@ -197,6 +197,10 @@ Réponse `200` :
 
 ## 4. Élèves
 
+`GET /students` accepte `classe_id` pour ne renvoyer que les élèves d’une classe, en plus des autres filtres.
+
+`photo` est un chemin relatif (`eleves/…`), servi sous `/storage/`. Sur chaque installation, lancer une fois `php artisan storage:link` dans `backend`, sinon les photos renvoient `404`.
+
 L’ajout et la modification sont réservés aux rôles `admin` et `super_admin`, comme la création, la modification et la suppression des classes (`403` sinon).
 
 Un élève avec le même `nom`, `postnom`, `prenom` et la même date de naissance est refusé (`422` sur `nom`), sans tenir compte de la casse, des accents ni des espaces.
