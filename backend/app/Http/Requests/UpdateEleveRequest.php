@@ -2,11 +2,20 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\ValidatesEleve;
+use App\Models\Eleve;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class UpdateEleveRequest extends FormRequest
 {
+    use ValidatesEleve;
+
+    public function after(): array
+    {
+        return [fn($validator) => $this->verifierLeDoublon($validator, Eleve::find($this->route('id')))];
+    }
+
     public function authorize(): bool
     {
         return true;
@@ -25,12 +34,7 @@ class UpdateEleveRequest extends FormRequest
                     ->ignore($eleveId, 'id_eleve'),
             ],
 
-            'classe_id' => [
-                'sometimes',
-                'nullable',
-                'integer',
-                Rule::exists('classes', 'id_classe'),
-            ],
+            'classe_id' => $this->regleClasse(),
 
             'nom' => [
                 'required',
@@ -55,11 +59,7 @@ class UpdateEleveRequest extends FormRequest
                 Rule::in(['M', 'F']),
             ],
 
-            'dateNaissance' => [
-                'required',
-                'date',
-                'before:today',
-            ],
+            'dateNaissance' => $this->reglesDateNaissance(),
 
             'adresse' => [
                 'required',
@@ -79,6 +79,7 @@ class UpdateEleveRequest extends FormRequest
     public function messages(): array
     {
         return [
+            ...$this->messagesDateNaissance(),
             'matricule.string' => 'Le matricule doit être une chaîne de caractères.',
             'matricule.max' => 'Le matricule ne peut pas dépasser 50 caractères.',
             'matricule.unique' => 'Ce matricule est déjà utilisé par un autre élève.',
@@ -100,9 +101,6 @@ class UpdateEleveRequest extends FormRequest
             'sexe.required' => 'Le sexe est obligatoire.',
             'sexe.in' => 'Le sexe doit être M ou F.',
 
-            'dateNaissance.required' => 'La date de naissance est obligatoire.',
-            'dateNaissance.date' => 'La date de naissance doit être une date valide.',
-            'dateNaissance.before' => 'La date de naissance doit être antérieure à aujourd’hui.',
 
             'adresse.required' => 'L’adresse est obligatoire.',
             'adresse.string' => 'L’adresse doit être une chaîne de caractères.',
