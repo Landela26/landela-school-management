@@ -193,7 +193,7 @@ Réponse `200` :
 }
 ```
 
-`taux_assiduite` est un entier arrondi basé sur les élèves actifs et les présences marquées `present`. Les statistiques du jour suivent la date du serveur. Une erreur interne renvoie `500` avec `success: false`, un message générique et `data: null`.
+`taux_assiduite` est un entier arrondi : élèves actifs pointés `present` ou `retard` aujourd’hui, sur le nombre d’élèves actifs. `pointage_par_classe` compte les élèves actifs de chaque classe (champ `classe_id`) et ceux d’entre eux qui sont pointés aujourd’hui. Les élèves supprimés ne sont pas comptés. « Aujourd’hui » suit le fuseau de l’école (`APP_TIMEZONE`). Une erreur interne renvoie `500` avec `success: false`, un message générique et `data: null`.
 
 ## 4. Élèves
 
