@@ -7,6 +7,7 @@ import { getClasses } from '../services/classeService'
 import { getAllStudents } from '../services/studentService'
 import { apiErrorMessage } from '../utils/apiError'
 import { toDateInput } from '../utils/date'
+import { correspond, parNom } from '../utils/eleve'
 import { computeAge } from '../utils/studentValidation'
 import { studentCardUid } from '../utils/nfc'
 
@@ -35,7 +36,7 @@ export default function ClasseEleves() {
     try {
       const [clsRes, stuRes] = await Promise.all([
         getClasses(),
-        // `classe_id` : ignoré par le back pour l'instant, d'où le filtre ci-dessous.
+        // Un back plus ancien ignore `classe_id`, d'où le filtre ci-dessous.
         getAllStudents({ classe_id: classeId }),
       ])
       const cls = (clsRes?.data || []).find((c) => String(c.id_classe) === String(classeId)) || null
@@ -43,7 +44,7 @@ export default function ClasseEleves() {
         (s) => String(s.classe_id ?? s.classe?.id_classe) === String(classeId),
       )
       setClasse(cls)
-      setEleves(mine)
+      setEleves(mine.sort(parNom))
     } catch (err) {
       console.error('Erreur chargement élèves de la classe :', err)
       setError(apiErrorMessage(err, 'Impossible de charger les élèves de la classe.'))
@@ -54,13 +55,22 @@ export default function ClasseEleves() {
 
   useEffect(() => { load() /* eslint-disable-next-line */ }, [classeId])
 
-  const filtered = useMemo(() => {
-    const term = q.trim().toLowerCase()
-    if (!term) return eleves
-    return eleves.filter((e) => [e.nom, e.postnom, e.prenom].filter(Boolean).join(' ').toLowerCase().includes(term))
-  }, [eleves, q])
+  const filtered = useMemo(() => eleves.filter((e) => correspond(e, q)), [eleves, q])
 
   const classeNom = classe?.nom_classe || 'Classe'
+
+  if (!loading && !error && !classe) {
+    return (
+      <div className="mx-auto max-w-3xl p-6 md:p-8">
+        <div className="flex min-h-[300px] flex-col items-center justify-center rounded-lg border border-slate-200 bg-white px-6 text-center shadow-sm">
+          <AlertCircle className="mb-4 h-11 w-11 text-rose-500" />
+          <h1 className="mb-1 text-base font-semibold text-slate-900">Classe introuvable</h1>
+          <p className="mb-6 max-w-sm text-sm leading-6 text-slate-500">Cette classe n’existe pas ou a été supprimée.</p>
+          <button type="button" onClick={() => navigate('/eleves')} className="rounded-md bg-navy px-4 py-2.5 text-sm font-medium text-white transition hover:bg-navy-dark">Retour aux classes</button>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="mx-auto max-w-5xl p-6 md:p-8">

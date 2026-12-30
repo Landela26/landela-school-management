@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { AlertCircle, ArrowLeft, ClipboardList, Cpu, Hand, Loader2, MapPin, Pencil, Trash2 } from 'lucide-react'
 
 import Modal from '../components/ui/Modal'
@@ -54,6 +54,7 @@ function StatTile({ label, value, tone }) {
 
 export default function EleveDetail() {
   const navigate = useNavigate()
+  const location = useLocation()
   const { id } = useParams()
 
   const [eleve, setEleve] = useState(null)
@@ -62,8 +63,11 @@ export default function EleveDetail() {
   const [photoKo, setPhotoKo] = useState(false) // photo introuvable : on affiche les initiales
   const [tronque, setTronque] = useState(false) // tout l'historique n'a pas pu être chargé
   const [depuis, setDepuis] = useState(null) // début de la période si l'historique est tronqué
+  const [historiqueEtat, setHistoriqueEtat] = useState({ loading: true, error: '' })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [introuvable, setIntrouvable] = useState(false) // 404 : réessayer ne sert à rien
+  const demande = useRef(0) // numéro du dernier chargement : une réponse plus ancienne est ignorée
 
   // F12 : suppression (soft delete) avec confirmation
   const graceDays = useGracePeriod()
@@ -87,11 +91,14 @@ export default function EleveDetail() {
   }
 
   const load = async () => {
-    setLoading(true); setError('')
+    demande.current += 1
+    const numero = demande.current
+    setLoading(true); setError(''); setIntrouvable(false)
     try {
       const res = await getStudent(id)
       const student = res?.data || res
       if (!student) throw new Error('Élève introuvable.')
+      if (numero !== demande.current) return
       setEleve(student)
       setPhotoKo(false)
 
@@ -101,11 +108,26 @@ export default function EleveDetail() {
         const cls = await getClasses().then((r) => r?.data || []).catch(() => [])
         nom = cls.find((c) => String(c.id_classe) === String(student.classe_id))?.nom_classe || null
       }
+      if (numero !== demande.current) return
       setClasseNom(nom || '—')
+      setLoading(false)
+      chargerHistorique(student)
+    } catch (err) {
+      if (numero !== demande.current) return
+      console.error('Erreur chargement fiche élève :', err)
+      setIntrouvable(err.response?.status === 404)
+      setError(apiErrorMessage(err, 'Impossible de charger la fiche de l’élève.'))
+      setLoading(false)
+    }
+  }
 
-      // Historique : le back ne filtre pas encore par `id_eleve`. On charge donc les
-      // pointages de la classe (du plus récent au plus ancien), dans une limite
-      // raisonnable, puis on filtre ici. Dès que le back lira `id_eleve`, tout tiendra.
+  // Chargé à part : si l'historique ne répond pas, la fiche reste utilisable.
+  const chargerHistorique = async (student) => {
+    const numero = demande.current
+    setHistoriqueEtat({ loading: true, error: '' })
+    try {
+      // Un back plus ancien ignore `id_eleve` et renvoie les pointages de toute la classe,
+      // du plus récent au plus ancien : on se limite donc à MAX_PAGES et on filtre ici.
       const params = { id_eleve: student.id_eleve }
       if (student.classe_id) params.class_id = student.classe_id
       const attRes = await getAllAttendances(params, { maxPages: MAX_PAGES })
@@ -118,6 +140,7 @@ export default function EleveDetail() {
         pointages = pointages.filter((r) => jour(r) > dernier)
         debut = pointages.reduce((min, r) => (!min || jour(r) < min ? jour(r) : min), null)
       }
+      if (numero !== demande.current) return
       setTronque(!attRes.complet)
       setDepuis(debut)
       const rows = pointages.filter(
@@ -125,11 +148,11 @@ export default function EleveDetail() {
       )
       rows.sort((a, b) => new Date(b.date_heure) - new Date(a.date_heure))
       setHistory(rows)
+      setHistoriqueEtat({ loading: false, error: '' })
     } catch (err) {
-      console.error('Erreur chargement fiche élève :', err)
-      setError(apiErrorMessage(err, 'Impossible de charger la fiche de l’élève.'))
-    } finally {
-      setLoading(false)
+      if (numero !== demande.current) return
+      console.error('Erreur chargement présences :', err)
+      setHistoriqueEtat({ loading: false, error: apiErrorMessage(err, 'Impossible de charger les présences.') })
     }
   }
 
@@ -152,10 +175,21 @@ export default function EleveDetail() {
         <div className="flex min-h-[300px] flex-col items-center justify-center rounded-lg border border-slate-200 bg-white px-6 text-center shadow-sm">
           <AlertCircle className="mb-4 h-11 w-11 text-rose-500" />
           <p className="mb-6 max-w-sm text-sm leading-6 text-slate-500">{error || 'Élève introuvable.'}</p>
-          <button onClick={() => navigate('/eleves')} className="rounded-md bg-navy px-4 py-2.5 text-sm font-medium text-white transition hover:bg-navy-dark">Retour aux classes</button>
+          <div className="flex flex-wrap justify-center gap-2">
+            <button onClick={() => navigate('/eleves')} className="rounded-md border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50">Retour aux classes</button>
+            {!introuvable && (
+              <button onClick={load} className="rounded-md bg-navy px-4 py-2.5 text-sm font-medium text-white transition hover:bg-navy-dark">Réessayer</button>
+            )}
+          </div>
         </div>
       </div>
     )
+  }
+
+  // Fiche ouverte par un lien direct : il n'y a pas de page précédente dans l'application.
+  const retour = () => {
+    if (location.key !== 'default') navigate(-1)
+    else navigate(eleve.classe_id ? `/eleves/classe/${eleve.classe_id}` : '/eleves')
   }
 
   const age = computeAge(toDateInput(eleve.date_naissance))
@@ -167,7 +201,7 @@ export default function EleveDetail() {
 
   return (
     <div className="mx-auto max-w-4xl p-6 md:p-8">
-      <button type="button" onClick={() => navigate(-1)}
+      <button type="button" onClick={retour}
         className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition hover:text-slate-800">
         <ArrowLeft size={16} />Retour
       </button>
@@ -175,14 +209,14 @@ export default function EleveDetail() {
       {/* Carte identité */}
       <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between md:p-8">
-          <div className="flex items-center gap-4">
+          <div className="flex min-w-0 items-center gap-4">
             {eleve.photo && !photoKo ? (
-              <img src={photoUrl(eleve.photo)} onError={() => setPhotoKo(true)} alt="" className="h-16 w-16 rounded-full object-cover" />
+              <img src={photoUrl(eleve.photo)} onError={() => setPhotoKo(true)} alt="" className="h-16 w-16 shrink-0 rounded-full object-cover" />
             ) : (
               <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-navy/10 text-xl font-bold text-navy">{initials(eleve)}</div>
             )}
-            <div>
-              <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900">{eleve.nom} {eleve.postnom} {eleve.prenom}</h1>
+            <div className="min-w-0">
+              <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 [overflow-wrap:anywhere]">{eleve.nom} {eleve.postnom} {eleve.prenom}</h1>
               <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-500">
                 <span className="inline-flex items-center gap-1 rounded-md bg-navy/10 px-2 py-0.5 text-xs font-medium text-navy">{classeNom}</span>
                 <span>{eleve.sexe === 'M' ? 'Masculin' : eleve.sexe === 'F' ? 'Féminin' : '—'}</span>
@@ -190,7 +224,7 @@ export default function EleveDetail() {
               </p>
             </div>
           </div>
-          <div className="flex gap-2">
+          <div className="flex shrink-0 gap-2">
             <button type="button" onClick={() => navigate(`/eleves/${eleve.id_eleve}/modifier`)}
               className="inline-flex items-center justify-center gap-2 rounded-md border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 active:scale-[0.97]">
               <Pencil size={15} />Modifier
@@ -208,7 +242,7 @@ export default function EleveDetail() {
           </div>
           <div className="bg-white p-4 md:px-8">
             <p className="text-xs font-medium text-slate-500">Adresse</p>
-            <p className="mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-slate-900"><MapPin size={14} className="text-slate-400" />{eleve.adresse || '—'}</p>
+            <p className="mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-slate-900"><MapPin size={14} className="shrink-0 text-slate-400" /><span className="min-w-0 [overflow-wrap:anywhere]">{eleve.adresse || '—'}</span></p>
           </div>
         </div>
       </div>
@@ -220,12 +254,23 @@ export default function EleveDetail() {
       <div className="mt-6 mb-3 flex items-center gap-2">
         <ClipboardList size={18} className="text-slate-500" />
         <h2 className="font-display text-lg font-bold tracking-tight text-slate-900">Présences</h2>
-        {tronque && (
+        {tronque && !historiqueEtat.loading && !historiqueEtat.error && (
           <span className="text-sm text-slate-500">
             {depuis ? `Calculé depuis le ${fmtDate(depuis)}` : 'Historique incomplet : trop de pointages à charger.'}
           </span>
         )}
       </div>
+      {historiqueEtat.loading ? (
+        <div role="status" className="flex min-h-[180px] items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white text-sm text-slate-500 shadow-sm">
+          <Loader2 size={18} className="animate-spin text-navy" />Chargement des présences…
+        </div>
+      ) : historiqueEtat.error ? (
+        <div role="alert" className="flex min-h-[180px] flex-col items-center justify-center rounded-lg border border-slate-200 bg-white px-6 text-center shadow-sm">
+          <AlertCircle className="mb-3 h-9 w-9 text-rose-500" />
+          <p className="mb-4 max-w-sm text-sm leading-6 text-slate-500">{historiqueEtat.error}</p>
+          <button type="button" onClick={() => chargerHistorique(eleve)} className="rounded-md bg-navy px-4 py-2.5 text-sm font-medium text-white transition hover:bg-navy-dark">Réessayer</button>
+        </div>
+      ) : (<>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatTile label="Présents" value={present} tone="present" />
         <StatTile label="Retards" value={retard} tone="retard" />
@@ -272,6 +317,7 @@ export default function EleveDetail() {
           </div>
         )}
       </div>
+      </>)}
 
       {/* Confirmation de suppression (F12) */}
       <Modal open={confirmOpen} onClose={() => !deleting && setConfirmOpen(false)} title="Supprimer cet élève ?" maxWidth="max-w-md">
