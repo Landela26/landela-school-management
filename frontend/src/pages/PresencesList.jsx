@@ -6,6 +6,7 @@ import { getAttendances } from '../services/attendanceService'
 import { getClasses } from '../services/classeService'
 import useActualisation from '../hooks/useActualisation'
 import { apiErrorMessage } from '../utils/apiError'
+import { classesNommees, libelleClasse } from '../utils/classe'
 
 const PER_PAGE = 10
 
@@ -72,7 +73,7 @@ export default function PresencesList() {
 
   const [classesList, setClassesList] = useState([])
   const [date, setDate] = useState('')
-  const [classe, setClasse] = useState('')
+  const [classe, setClasse] = useState('') // numéro de la classe
   const [statut, setStatut] = useState('')
   const [page, setPage] = useState(1)
 
@@ -82,13 +83,18 @@ export default function PresencesList() {
 
   useEffect(() => { setPage(1) }, [date, classe, statut])
 
+  // Par nom, le back garde aussi les pointages des élèves supprimés définitivement.
+  // Le numéro ne sert donc que si plusieurs classes portent ce nom.
+  const nomClasse = classesList.find((c) => String(c.id_classe) === classe)?.nom_classe
+  const homonymes = classesNommees(classesList, nomClasse).length > 1
+
   const params = useMemo(() => ({
     page,
     per_page: PER_PAGE,
     ...(date && { date }),
-    ...(classe && { classe }),
+    ...(classe && (homonymes ? { class_id: classe } : { classe: nomClasse })),
     ...(statut && { statut }),
-  }), [page, date, classe, statut])
+  }), [page, date, classe, nomClasse, homonymes, statut])
   const chargement = useRef(0) // numéro du dernier chargement demandé
 
   const load = useCallback(async () => {
@@ -155,7 +161,7 @@ export default function PresencesList() {
           <select id="f-classe" value={classe} onChange={(e) => setClasse(e.target.value)} className={filterInput}>
             <option value="">Toutes les classes</option>
             {classesList.map((c) => (
-              <option key={c.id_classe} value={c.nom_classe}>{c.nom_classe}</option>
+              <option key={c.id_classe} value={c.id_classe}>{libelleClasse(c)}</option>
             ))}
           </select>
         </div>

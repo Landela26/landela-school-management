@@ -9,6 +9,7 @@ import useActualisation from '../../hooks/useActualisation'
 import { INK, STATUTS, baseChart, localToday } from './chartTheme'
 import { apiErrorMessage } from '../../utils/apiError'
 import { latestPerStudent } from '../../utils/attendance'
+import { classesNommees, libelleClasse } from '../../utils/classe'
 
 /** Nombre d'élèves par classe : { id_classe: nombre }. */
 function compterParClasse(eleves) {
@@ -20,12 +21,18 @@ function compterParClasse(eleves) {
   return byClasse
 }
 
-/** Statuts par classe : { nom_classe: { present, retard, absent } }. */
-function compterStatuts(lignes) {
+/**
+ * Statuts par classe : { id_classe: { present, retard, absent } }. Comme pour les
+ * effectifs, c'est la classe actuelle de l'élève qui compte. S'il est purgé (F13),
+ * il ne reste que le nom de sa classe : utilisable seulement si ce nom est unique.
+ */
+function compterStatuts(lignes, classes) {
   const agg = {}
   // Un statut par élève et par jour (le plus récent), y compris les élèves purgés (F13).
   latestPerStudent(lignes).forEach((a) => {
-    const k = a.classe_snapshot || '—'
+    const nommees = a.classe_id == null ? classesNommees(classes, a.classe_snapshot) : []
+    const k = a.classe_id ?? (nommees.length === 1 ? nommees[0].id_classe : null)
+    if (k == null) return
     agg[k] = agg[k] || { present: 0, retard: 0, absent: 0 }
     if (agg[k][a.statut_presence] !== undefined) agg[k][a.statut_presence] += 1
   })
@@ -48,7 +55,7 @@ export default function ClassesPointageChart({ classes, eleves, pointages, showC
   const fournis = pointages?.date === date
   // Tant que `charge.date` n'est pas la date choisie, un chargement est en cours.
   const charge = fournis ? { date, lignes: pointages.lignes, error: '' } : chargeIci
-  const statsByClasse = useMemo(() => compterStatuts(charge.lignes || []), [charge.lignes])
+  const statsByClasse = useMemo(() => compterStatuts(charge.lignes || [], classes || []), [charge.lignes, classes])
   const [showTable, setShowTable] = useState(false)
 
   // Effectifs : une seule fois, et seulement si la page ne les fournit pas.
@@ -89,11 +96,11 @@ export default function ClassesPointageChart({ classes, eleves, pointages, showC
   // Lignes du graphique / du tableau.
   const rows = useMemo(() => (classes || []).map((c) => {
     const eff = effectifs[c.id_classe] || 0
-    const s = statsByClasse[c.nom_classe] || { present: 0, retard: 0, absent: 0 }
+    const s = statsByClasse[c.id_classe] || { present: 0, retard: 0, absent: 0 }
     const pointes = s.present + s.retard + s.absent
     return {
       id: c.id_classe,
-      nom: c.nom_classe,
+      nom: classesNommees(classes, c.nom_classe).length > 1 ? libelleClasse(c) : c.nom_classe,
       effectif: eff,
       present: s.present,
       retard: s.retard,
@@ -121,7 +128,7 @@ export default function ClassesPointageChart({ classes, eleves, pointages, showC
           // Clic sur une classe → écran de pointage de cette classe.
           click: (_e, _ctx, cfg) => {
             const row = cfg?.dataPointIndex >= 0 ? rows[cfg.dataPointIndex] : null
-            if (row) navigate(`/presences/pointage?classe=${encodeURIComponent(row.nom)}`)
+            if (row) navigate(`/presences/pointage?classe=${row.id}`)
           },
         },
       },

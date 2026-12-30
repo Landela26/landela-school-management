@@ -111,3 +111,19 @@ test('modification : une classe n’est pas son propre doublon', async () => {
   await user.click(dialogue.getByRole('button', { name: /enregistrer/i }))
   await waitFor(() => expect(envoyees(requests, 'PUT')).toHaveLength(1))
 })
+
+test('refus du serveur sur un champ : le message s’affiche une seule fois', async () => {
+  const user = userEvent.setup()
+  const message = 'Le niveau ne doit pas dépasser 50 caractères.'
+  ouvrir({ 'POST /classes': () => ({ status: 422, data: { success: false, message, errors: { niveau: [message] } } }) })
+  const dialogue = await creer(user, {})
+  expect(await dialogue.findAllByText(message)).toHaveLength(1)
+})
+
+test('refus du serveur sans champ connu : le message reste visible en haut du formulaire', async () => {
+  const user = userEvent.setup()
+  const message = 'La classe parente n’existe pas.'
+  ouvrir({ 'POST /classes': () => ({ status: 422, data: { success: false, message, errors: { id_classe_parent: [message] } } }) })
+  const dialogue = await creer(user, {})
+  expect(await dialogue.findByText(message)).toBeInTheDocument()
+})

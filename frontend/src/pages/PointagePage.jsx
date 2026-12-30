@@ -6,6 +6,7 @@ import { getClasses } from '../services/classeService'
 import { createAttendance, getDayStatuses, getRoster } from '../services/attendanceService'
 import useActualisation from '../hooks/useActualisation'
 import { apiErrorMessage } from '../utils/apiError'
+import { libelleClasse } from '../utils/classe'
 import { localToday } from '../utils/date'
 
 const fullName = (e) => [e.nom, e.postnom, e.prenom].filter(Boolean).join(' ')
@@ -22,7 +23,11 @@ export default function PointagePage() {
   const [searchParams] = useSearchParams()
 
   const [classesList, setClassesList] = useState([])
-  const [classe, setClasse] = useState(searchParams.get('classe') || '')
+  // Numéro de la classe : deux classes peuvent porter le même nom.
+  const [classe, setClasse] = useState(() => {
+    const demandee = searchParams.get('classe') || ''
+    return /^\d+$/.test(demandee) ? demandee : ''
+  })
   const [date, setDate] = useState(localToday())
 
   // Résultat du dernier chargement, valable seulement pour la demande `cle` affichée.
@@ -57,7 +62,7 @@ export default function PointagePage() {
       ])))
       setCharge({ cle, eleves, error })
     }
-    getRoster({ classe, date })
+    getRoster({ classeId: classe, date })
       .then((res) => terminer(res?.data || [], ''))
       .catch((err) => {
         console.error('Erreur roster :', err)
@@ -68,7 +73,7 @@ export default function PointagePage() {
   // Cartes posées sur le lecteur pendant que la page est ouverte. Une ligne en cours
   // d'enregistrement, ou enregistrée ici, n'est pas modifiée.
   useActualisation(async () => {
-    const statuts = await getDayStatuses({ classe, date })
+    const statuts = await getDayStatuses({ classeId: classe, date })
     if (cleCourante.current !== cle) return
     setRows((p) => {
       const nouveaux = Object.entries(statuts).filter(([id, statut]) => (
@@ -95,7 +100,7 @@ export default function PointagePage() {
         statut,
         date,
         nom_eleve_snapshot: fullName(eleve),
-        classe_snapshot: classe,
+        classe_snapshot: classesList.find((c) => String(c.id_classe) === classe)?.nom_classe,
       })
       // Après l'heure limite, le serveur transforme « présent » en « retard ».
       const enregistre = res?.data?.statut_presence || statut
@@ -104,7 +109,7 @@ export default function PointagePage() {
     } catch (err) {
       if (err.response?.status === 409) {
         // Déjà pointé (ex. par le lecteur) : on affiche ce qui est enregistré, pas ce qui a été cliqué.
-        const statuts = await getDayStatuses({ classe, date }).catch(() => ({}))
+        const statuts = await getDayStatuses({ classeId: classe, date }).catch(() => ({}))
         setRow({ statut: statuts[id] || null, status: 'locked' })
       } else {
         setRow({ statut: null, status: 'error', error: apiErrorMessage(err, 'Échec de l’enregistrement.') })
@@ -135,7 +140,7 @@ export default function PointagePage() {
           <select id="p-classe" value={classe} onChange={(e) => setClasse(e.target.value)}
             className="rounded-md border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-navy focus:ring-2 focus:ring-navy/10">
             <option value="">Sélectionner une classe</option>
-            {classesList.map((c) => <option key={c.id_classe} value={c.nom_classe}>{c.nom_classe}</option>)}
+            {classesList.map((c) => <option key={c.id_classe} value={c.id_classe}>{libelleClasse(c)}</option>)}
           </select>
         </div>
         <div className="flex flex-col gap-1.5">
