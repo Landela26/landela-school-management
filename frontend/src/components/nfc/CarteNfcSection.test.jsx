@@ -90,19 +90,52 @@ test('lecture incomplète : rien n’est envoyé, et le scan suivant remplace la
   expect(requests.map((r) => r.body.nfc_uid)).toEqual([NOUVELLE])
 })
 
-test('scanner la carte actuelle de l’élève ne la remplace pas, et le scan suivant fonctionne', async () => {
+test('la fenêtre demande de saisir le numéro, et réserve le scan aux lecteurs de type clavier', async () => {
   const user = userEvent.setup()
+  render(<Fiche eleve={LEA} />)
+  const champ = await ouvrir(user, 'Attribuer une carte')
+  expect(screen.getByRole('dialog')).toHaveTextContent('Saisissez le numéro de la carte de Tshimanga Ilunga Lea.')
+  expect(champ).toHaveAccessibleDescription(/lecteur qui écrit comme un clavier/i)
+})
+
+test('carte changée dans un autre onglet : le serveur décide, et la page affiche la vraie carte', async () => {
+  const user = userEvent.setup()
+  // La page affiche encore ANCIENNE, mais l'élève a déjà une autre carte sur le serveur.
   const requests = fakeServer({ 'POST /nfc/assign': succes(true) })
   render(<Fiche eleve={withActiveCard(LEA, ANCIENNE)} />)
 
   await ouvrir(user, 'Remplacer la carte')
   await scanner(user, ANCIENNE)
-  expect(screen.getByRole('alert')).toHaveTextContent(/déjà celle de l’élève/)
-  expect(requests).toEqual([])
+  expect(await screen.findByRole('status')).toHaveTextContent(/nouvelle carte est attribuée/i)
+  expect(requests.map((r) => r.body.nfc_uid)).toEqual([ANCIENNE])
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(screen.getByText(ANCIENNE)).toBeInTheDocument()
+})
+
+test('carte déjà donnée à cet élève dans un autre onglet : la page se met à jour', async () => {
+  const user = userEvent.setup()
+  fakeServer({ 'POST /nfc/assign': succes(false) })
+  render(<Fiche eleve={withActiveCard(LEA, ANCIENNE)} />)
+
+  await ouvrir(user, 'Remplacer la carte')
+  await scanner(user, NOUVELLE)
+  expect(await screen.findByRole('status')).toHaveTextContent(/la carte est attribuée/i)
+  expect(screen.getByText(NOUVELLE)).toBeInTheDocument()
+})
+
+test('saisir la carte actuelle de l’élève ne change rien, et la saisie suivante fonctionne', async () => {
+  const user = userEvent.setup()
+  const requests = fakeServer({ 'POST /nfc/assign': (b) => succes(b.nfc_uid !== ANCIENNE)() })
+  render(<Fiche eleve={withActiveCard(LEA, ANCIENNE)} />)
+
+  await ouvrir(user, 'Remplacer la carte')
+  await scanner(user, ANCIENNE)
+  expect(await screen.findByRole('alert')).toHaveTextContent(/déjà celle de l’élève/)
+  expect(screen.getByRole('dialog')).toBeInTheDocument()
 
   await scanner(user, NOUVELLE)
   await screen.findByRole('status')
-  expect(requests.map((r) => r.body.nfc_uid)).toEqual([NOUVELLE])
+  expect(requests.map((r) => r.body.nfc_uid)).toEqual([ANCIENNE, NOUVELLE])
 })
 
 test('carte passée deux fois de suite : une seule demande part, et la fenêtre attend la réponse', async () => {
