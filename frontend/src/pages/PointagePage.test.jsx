@@ -174,3 +174,41 @@ test('si les pointages du jour ne chargent pas, on affiche une erreur au lieu de
   expect(screen.queryByText(/SQLSTATE/)).not.toBeInTheDocument()
   expect(screen.queryByText('Awa')).not.toBeInTheDocument()
 })
+
+test('si les classes ne chargent pas, on affiche l’erreur au lieu d’un menu vide, et on peut réessayer', async () => {
+  const user = userEvent.setup()
+  let essais = 0
+  fakeServer({ 'GET /classes': () => (++essais === 1 ? null : ok([{ id_classe: 1, nom_classe: '6ème A' }])) })
+  render(<MemoryRouter initialEntries={['/presences/pointage']}><PointagePage /></MemoryRouter>)
+
+  expect(await screen.findByText(/serveur injoignable/i)).toBeInTheDocument()
+  expect(screen.queryByText('Sélectionnez une classe')).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Réessayer' }))
+  expect(await screen.findByRole('option', { name: /6ème A/ })).toBeInTheDocument()
+  expect(screen.queryByText(/serveur injoignable/i)).not.toBeInTheDocument()
+  expect(screen.getByText('Sélectionnez une classe')).toBeInTheDocument()
+})
+
+test('panne à l’ouverture depuis une classe : une seule erreur, et « Réessayer » recharge tout', async () => {
+  const user = userEvent.setup()
+  let panne = true
+  const siMarche = (reponse) => () => (panne ? null : reponse)
+  fakeServer({
+    'GET /classes': siMarche(ok([{ id_classe: 1, nom_classe: '6ème A' }])),
+    'GET /students': siMarche(ok([eleve(1, 'Awa')])),
+    'GET /attendances': siMarche(ok([])),
+  })
+  afficher()
+  expect(await screen.findAllByText(/serveur injoignable/i)).toHaveLength(1)
+  panne = false
+  await user.click(screen.getByRole('button', { name: 'Réessayer' }))
+  expect(await ligne('Awa')).toBeDefined()
+  expect(screen.getByLabelText('Classe')).toHaveDisplayValue(/6ème A/)
+})
+
+test('les élèves sont dans l’ordre alphabétique, accents compris', async () => {
+  serveur({ eleves: [eleve(4, 'Zoé'), eleve(3, 'Émile'), eleve(2, 'Fatou'), eleve(1, 'awa')] })
+  afficher()
+  await ligne('Zoé')
+  expect(screen.getAllByRole('listitem').map((l) => l.querySelectorAll('p')[1].textContent)).toEqual(['awa', 'Émile', 'Fatou', 'Zoé'])
+})

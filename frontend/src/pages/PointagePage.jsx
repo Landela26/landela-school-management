@@ -23,6 +23,7 @@ export default function PointagePage() {
   const [searchParams] = useSearchParams()
 
   const [classesList, setClassesList] = useState([])
+  const [classesError, setClassesError] = useState('')
   // Numéro de la classe : deux classes peuvent porter le même nom.
   const [classe, setClasse] = useState(() => {
     const demandee = searchParams.get('classe') || ''
@@ -37,6 +38,7 @@ export default function PointagePage() {
   const loadingRoster = charge.cle !== cle
   const roster = classe && !loadingRoster ? charge.eleves : []
   const rosterError = loadingRoster ? '' : charge.error
+  const erreur = classesError || rosterError
   // état par élève : { statut, status: 'idle'|'saving'|'saved'|'locked'|'error', note, error }
   // `statut` vient toujours du serveur une fois le pointage enregistré.
   const [rows, setRows] = useState({})
@@ -48,8 +50,19 @@ export default function PointagePage() {
   const lectureSeule = date !== aujourdhui
 
   useEffect(() => {
-    getClasses().then((r) => setClassesList(r?.data || [])).catch(() => setClassesList([]))
-  }, [])
+    let actif = true
+    getClasses()
+      .then((r) => { if (actif) setClassesList(r?.data || []) })
+      .catch((err) => {
+        if (!actif) return
+        console.error('Erreur classes :', err)
+        setClassesError(apiErrorMessage(err, 'Impossible de charger les classes.'))
+      })
+    return () => { actif = false }
+  }, [essai])
+
+  // Recharge les classes et les élèves.
+  const reessayer = () => { setClassesError(''); setEssai((n) => n + 1) }
 
   useEffect(() => {
     cleCourante.current = cle
@@ -148,7 +161,7 @@ export default function PointagePage() {
           <input id="p-date" type="date" value={date} max={aujourdhui} onChange={(e) => e.target.value && setDate(e.target.value)}
             className="rounded-md border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-navy focus:ring-2 focus:ring-navy/10" />
         </div>
-        {classe && roster.length > 0 && (
+        {!erreur && roster.length > 0 && (
           <div className="rounded-md bg-slate-50 px-3 py-2.5 text-sm text-slate-600">
             <span className="font-semibold text-slate-900 tabular-nums">{pointesCount}</span> / {roster.length} pointé{pointesCount > 1 ? 's' : ''}
           </div>
@@ -164,17 +177,17 @@ export default function PointagePage() {
 
       {/* Roster */}
       <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
-        {!classe ? (
+        {erreur ? (
+          <div className="flex min-h-[280px] flex-col items-center justify-center px-6 text-center">
+            <AlertCircle className="mb-4 h-11 w-11 text-rose-500" />
+            <p className="mb-6 max-w-sm text-sm leading-6 text-slate-500">{erreur}</p>
+            <button onClick={reessayer} className="rounded-md bg-navy px-4 py-2.5 text-sm font-medium text-white transition hover:bg-navy-dark">Réessayer</button>
+          </div>
+        ) : !classe ? (
           <div className="flex min-h-[280px] flex-col items-center justify-center px-6 text-center">
             <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-slate-400"><Users size={26} strokeWidth={1.6} /></div>
             <h2 className="mb-1 text-base font-semibold text-slate-900">Sélectionnez une classe</h2>
             <p className="max-w-sm text-sm leading-6 text-slate-500">Choisissez une classe ci-dessus pour afficher la liste des élèves à pointer.</p>
-          </div>
-        ) : rosterError ? (
-          <div className="flex min-h-[280px] flex-col items-center justify-center px-6 text-center">
-            <AlertCircle className="mb-4 h-11 w-11 text-rose-500" />
-            <p className="mb-6 max-w-sm text-sm leading-6 text-slate-500">{rosterError}</p>
-            <button onClick={() => setEssai((n) => n + 1)} className="rounded-md bg-navy px-4 py-2.5 text-sm font-medium text-white transition hover:bg-navy-dark">Réessayer</button>
           </div>
         ) : loadingRoster ? (
           <div className="divide-y divide-slate-100">
@@ -198,15 +211,15 @@ export default function PointagePage() {
               const st = rows[e.id_eleve] || { statut: null, status: 'idle' }
               return (
                 <li key={e.id_eleve} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-navy/10 text-sm font-semibold text-navy">{initials(e)}</div>
-                    <div>
+                    <div className="min-w-0 [overflow-wrap:anywhere]">
                       <p className="text-sm font-semibold text-slate-900">{e.nom} {e.postnom}</p>
                       <p className="text-xs text-slate-500">{e.prenom}</p>
                     </div>
                   </div>
 
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+                  <div className="flex shrink-0 flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
                     {/* Feedback immédiat */}
                     <div className="text-xs empty:hidden sm:min-w-[92px] sm:max-w-[220px] sm:text-right sm:empty:block" aria-live="polite">
                       {st.status === 'idle' && lectureSeule && <span className="text-slate-500">Non pointé</span>}
