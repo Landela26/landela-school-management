@@ -10,6 +10,7 @@ import { deleteStudent, getStudent, photoUrl } from '../services/studentService'
 import { getClasses } from '../services/classeService'
 import { getAllAttendances } from '../services/attendanceService'
 import { apiErrorMessage } from '../utils/apiError'
+import { accorde, nbJours } from '../utils/text'
 import { toDateInput } from '../utils/date'
 import { computeAge } from '../utils/studentValidation'
 
@@ -78,7 +79,7 @@ export default function EleveDetail() {
       const nomComplet = [eleve.nom, eleve.postnom, eleve.prenom].filter(Boolean).join(' ')
       navigate(eleve.classe_id ? `/eleves/classe/${eleve.classe_id}` : '/eleves', {
         replace: true,
-        state: { flash: `${nomComplet} a été retiré de la liste des élèves.` },
+        state: { flash: `${nomComplet} a été ${accorde('retiré', eleve.sexe)} de la liste des élèves.` },
       })
     } catch (err) {
       setDeleteError(apiErrorMessage(err, 'La suppression a échoué.'))
@@ -277,13 +278,13 @@ export default function EleveDetail() {
       <Modal open={confirmOpen} onClose={() => !deleting && setConfirmOpen(false)} title="Supprimer cet élève ?" maxWidth="max-w-md">
         <div className="space-y-4 px-5 py-5">
           <p className="text-sm leading-6 text-slate-600">
-            <span className="font-semibold text-slate-900">{eleve.nom} {eleve.postnom} {eleve.prenom}</span> sera retiré
+            <span className="font-semibold text-slate-900">{eleve.nom} {eleve.postnom} {eleve.prenom}</span> sera {accorde('retiré', eleve.sexe)}{' '}
             de la liste des élèves. Son historique de présence est conservé.
           </p>
           <p className="rounded-md bg-slate-50 px-3 py-2.5 text-sm leading-6 text-slate-600">
-            Vous pourrez le réintégrer depuis « Élèves supprimés »
+            Vous pourrez {eleve.sexe === 'F' ? 'la' : 'le'} réintégrer depuis « Élèves supprimés »
             {graceDays
-              ? <> pendant <span className="font-semibold text-slate-900">{graceDays} jours</span>. Passé ce délai, la suppression sera définitive.</>
+              ? <> pendant <span className="font-semibold text-slate-900">{nbJours(graceDays)}</span>. Passé ce délai, la suppression sera définitive.</>
               : <>, pendant la période définie dans les Paramètres.</>}
           </p>
           {deleteError && (

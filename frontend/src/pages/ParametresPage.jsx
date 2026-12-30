@@ -141,7 +141,7 @@ export default function ParametresPage() {
                 <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-navy/10 text-navy"><Clock size={18} /></div>
                 <div>
                   <label htmlFor="seuil_retard" className="text-sm font-semibold text-slate-900">Seuil de retard</label>
-                  <p className="mt-0.5 text-sm leading-6 text-slate-500">Tout pointage effectué après cette heure est compté comme un <span className="font-medium text-amber-700">retard</span>.</p>
+                  <p className="mt-0.5 text-sm leading-6 text-slate-500">Tout pointage effectué à partir de cette heure est compté comme un <span className="font-medium text-amber-700">retard</span>.</p>
                 </div>
               </div>
               <div className="flex flex-col gap-1.5 sm:w-44">
@@ -165,7 +165,7 @@ export default function ParametresPage() {
                   <input id="delai_suppression_jours" name="delai_suppression_jours" type="number" min="1" max="3650" step="1"
                     value={form.delai_suppression_jours} onChange={onChange} disabled={saving}
                     className={`w-24 ${inputClass(fieldErrors.delai_suppression_jours)}`} />
-                  <span className="text-sm text-slate-500">jours</span>
+                  <span className="text-sm text-slate-500">{Number(form.delai_suppression_jours) === 1 ? 'jour' : 'jours'}</span>
                 </div>
                 {fieldErrors.delai_suppression_jours && <p className="text-xs text-rose-600">{fieldErrors.delai_suppression_jours}</p>}
               </div>
