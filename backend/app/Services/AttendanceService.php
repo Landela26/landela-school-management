@@ -21,6 +21,7 @@ class AttendanceService
             ->select([
                 'id_presence',
                 'id_eleve',
+                'id_attribution',
                 'date_heure',
                 'statut_presence',
                 'nom_eleve_snapshot',
@@ -34,31 +35,11 @@ class AttendanceService
         }
 
         if (isset($filtres['class_id']) || isset($filtres['classe'])) {
-            $requete->where(function (Builder $sousRequete) use ($filtres) {
-                $sousRequete
-                    ->whereHas('eleve', function (Builder $eleve) use ($filtres) {
-                        $eleve->where(function (Builder $classe) use ($filtres) {
-                            if (isset($filtres['class_id'])) {
-                                $classe->where('classe_id', $filtres['class_id']);
-                            } else {
-                                $classe->whereHas('classe', function (Builder $classeQuery) use ($filtres) {
-                                    $classeQuery->where('nom_classe', $filtres['classe']);
-                                });
-                            }
-                        });
-                    })
-                    ->orWhereHas('attribution.eleve', function (Builder $eleve) use ($filtres) {
-                        $eleve->where(function (Builder $classe) use ($filtres) {
-                            if (isset($filtres['class_id'])) {
-                                $classe->where('classe_id', $filtres['class_id']);
-                            } else {
-                                $classe->whereHas('classe', function (Builder $classeQuery) use ($filtres) {
-                                    $classeQuery->where('nom_classe', $filtres['classe']);
-                                });
-                            }
-                        });
-                    });
-            });
+            $this->filtrerParClasse($requete, $filtres);
+        }
+
+        if (!empty($filtres['id_eleve'])) {
+            $this->filtrerParEleve($requete, (int) $filtres['id_eleve']);
         }
 
         if (!empty($filtres['statut'])) {
@@ -83,6 +64,9 @@ class AttendanceService
             ];
         }
 
+        // Une page au-delà de la dernière renvoie la dernière, comme la liste des élèves.
+        $page = min($page, (int) ceil($total / $parPage));
+
         $presences = $requete
             ->orderByDesc('date_heure')
             ->orderByDesc('id_presence')
@@ -91,17 +75,19 @@ class AttendanceService
         $donnees = collect($presences->items())
             ->map(function (Presence $presence): array {
                 $eleve = $presence->eleve ?? $presence->attribution?->eleve;
+                // Les anciens pointages ne sont liés à l'élève que par sa carte.
+                $idEleve = $presence->id_eleve ?? $eleve?->id_eleve;
 
                 return [
                     'id_presence' => $presence->id_presence,
-                    'id_eleve' => $presence->id_eleve,
+                    'id_eleve' => $idEleve,
                     'nom_eleve_snapshot' => $presence->nom_eleve_snapshot,
                     'classe_snapshot' => $presence->classe_snapshot,
                     'statut_presence' => $presence->statut_presence,
                     'date_heure' => $presence->date_heure?->toIso8601String(),
                     'source_pointage' => $presence->source_pointage,
                     'id' => $presence->id_presence,
-                    'eleve_id' => $presence->id_eleve,
+                    'eleve_id' => $idEleve,
                     'eleve' => $presence->nom_eleve_snapshot,
                     'date' => $presence->date_heure?->toDateString(),
                     'heure' => $presence->date_heure?->format('H:i:s'),
@@ -125,6 +111,43 @@ class AttendanceService
                 'a' => $presences->lastItem(),
             ],
         ];
+    }
+
+    /** Élèves de la classe, corbeille comprise : son historique reste complet. */
+    private function filtrerParClasse(Builder $requete, array $filtres): void
+    {
+        $dansLaClasse = function (Builder $eleve) use ($filtres): void {
+            $eleve->withTrashed();
+
+            if (isset($filtres['class_id'])) {
+                $eleve->where('classe_id', $filtres['class_id']);
+            } else {
+                $eleve->whereHas('classe', fn(Builder $classe) => $classe->where('nom_classe', $filtres['classe']));
+            }
+        };
+
+        $requete->where(function (Builder $sousRequete) use ($filtres, $dansLaClasse) {
+            $sousRequete
+                ->whereHas('eleve', $dansLaClasse)
+                ->orWhereHas('attribution.eleve', $dansLaClasse);
+
+            if (!isset($filtres['class_id'])) {
+                // Élève purgé : il ne reste que la classe notée le jour du pointage.
+                $sousRequete->orWhere(fn(Builder $purge) => $purge
+                    ->whereNull('id_eleve')
+                    ->where('classe_snapshot', $filtres['classe'])
+                    ->whereDoesntHave('attribution.eleve', fn(Builder $eleve) => $eleve->withTrashed()));
+            }
+        });
+    }
+
+    private function filtrerParEleve(Builder $requete, int $idEleve): void
+    {
+        $requete->where(fn(Builder $sousRequete) => $sousRequete
+            ->where('id_eleve', $idEleve)
+            ->orWhere(fn(Builder $ancien) => $ancien
+                ->whereNull('id_eleve')
+                ->whereHas('attribution', fn(Builder $attribution) => $attribution->where('id_eleve', $idEleve))));
     }
 
     public function listerCartesNfc(): array
