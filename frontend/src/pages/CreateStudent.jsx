@@ -5,7 +5,7 @@ import { ArrowLeft } from 'lucide-react'
 import { createStudent, findDuplicateStudent } from '../services/studentService'
 import { getClasses } from '../services/classeService'
 import StudentForm from '../components/forms/StudentForm'
-import { apiErrorMessage } from '../utils/apiError'
+import { apiErrorMessage, formErrors } from '../utils/apiError'
 import { validateBirthDate, validatePhoto } from '../utils/studentValidation'
 
 const emptyForm = {
@@ -79,18 +79,15 @@ export default function CreateStudent() {
 
       const response = await createStudent(formData)
       setSuccess(response?.message || 'L’élève a été créé avec succès.')
-      setForm(emptyForm)
+      // La classe reste choisie : on inscrit souvent plusieurs élèves à la suite.
+      setForm({ ...emptyForm, classe_id: form.classe_id })
       const fileInput = document.getElementById('photo')
       if (fileInput) fileInput.value = ''
     } catch (err) {
       console.error('Erreur création élève :', err)
-      if (err.response?.status === 422) {
-        const backendErrors = err.response?.data?.errors || {}
-        setFieldErrors(Object.fromEntries(
-          Object.entries(backendErrors).map(([field, messages]) => [field, [messages].flat()[0]]),
-        ))
-      }
-      setError(apiErrorMessage(err, 'Impossible de créer l’élève.'))
+      const refus = formErrors(err, form, 'Impossible de créer l’élève.')
+      setFieldErrors(refus.champs)
+      setError(refus.message)
     } finally {
       setLoading(false)
     }

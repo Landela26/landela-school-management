@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import {
   CalendarDays,
   CheckCircle2,
@@ -20,9 +21,9 @@ function inputClass(invalid) {
   }`
 }
 
-function FieldError({ message }) {
+function FieldError({ name, message }) {
   if (!message) return null
-  return <p className="mt-1.5 text-xs text-rose-600">{message}</p>
+  return <p id={`${name}-erreur`} className="mt-1.5 text-xs text-rose-600">{message}</p>
 }
 
 function Required() {
@@ -40,16 +41,42 @@ export default function StudentForm({
   onCancel,
   onDismissSuccess,
   classes = null,
+  photoActuelle = null,
   successTitle = 'Élève enregistré',
   errorTitle = 'Impossible d’enregistrer l’élève',
   submitLabel = 'Enregistrer l’élève',
   submittingLabel = 'Enregistrement...',
 }) {
+  const [photoKo, setPhotoKo] = useState(null) // adresse d'une photo introuvable sur le serveur
+  const photoVisible = !form.photo && photoActuelle && photoActuelle !== photoKo
+  const formRef = useRef(null)
+  const bandeauRef = useRef(null)
+  const aMontrer = useRef(false) // envoi fait, résultat pas encore montré
+
+  const envoyer = (event) => {
+    aMontrer.current = true
+    onSubmit(event)
+  }
+
+  // Le bouton est en bas : après un envoi, on ramène l'écran sur le premier champ
+  // en erreur, sinon sur le message du haut. Une seule fois, pour ne pas gêner la saisie.
+  useEffect(() => {
+    if (!aMontrer.current || loading) return
+    aMontrer.current = false
+    const champ = formRef.current.querySelector('[aria-invalid="true"]')
+    ;(champ || bandeauRef.current)?.scrollIntoView({ block: 'center' })
+    champ?.focus({ preventScroll: true })
+  })
+
+  const erreur = (name) => (
+    fieldErrors[name] ? { 'aria-invalid': true, 'aria-describedby': `${name}-erreur` } : {}
+  )
+
   return (
-    <form onSubmit={onSubmit}>
+    <form ref={formRef} onSubmit={envoyer}>
       <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
         {success && (
-          <div className="flex items-start gap-3 border-b border-emerald-200 bg-emerald-50 p-4">
+          <div ref={bandeauRef} role="status" className="flex items-start gap-3 border-b border-emerald-200 bg-emerald-50 p-4">
             <CheckCircle2 size={20} className="mt-0.5 shrink-0 text-emerald-600" />
             <div className="flex-1">
               <p className="text-sm font-semibold text-emerald-800">{successTitle}</p>
@@ -67,7 +94,7 @@ export default function StudentForm({
         )}
 
         {error && (
-          <div className="border-b border-rose-200 bg-rose-50 p-4">
+          <div ref={bandeauRef} role="alert" className="border-b border-rose-200 bg-rose-50 p-4">
             <p className="text-sm font-semibold text-rose-800">{errorTitle}</p>
             <p className="mt-1 text-sm text-rose-700">{error}</p>
           </div>
@@ -81,50 +108,50 @@ export default function StudentForm({
           <div className="mt-6 grid grid-cols-1 gap-x-6 gap-y-6 sm:grid-cols-2">
             <div>
               <label htmlFor="nom" className={labelClass}>Nom <Required /></label>
-              <input id="nom" name="nom" type="text" value={form.nom} onChange={onChange}
+              <input id="nom" name="nom" {...erreur('nom')} type="text" value={form.nom} onChange={onChange}
                 placeholder="Ex. Kabila" disabled={loading} className={inputClass(fieldErrors.nom)} />
-              <FieldError message={fieldErrors.nom} />
+              <FieldError name="nom" message={fieldErrors.nom} />
             </div>
 
             <div>
               <label htmlFor="postnom" className={labelClass}>Postnom <Required /></label>
-              <input id="postnom" name="postnom" type="text" value={form.postnom} onChange={onChange}
+              <input id="postnom" name="postnom" {...erreur('postnom')} type="text" value={form.postnom} onChange={onChange}
                 placeholder="Ex. Mukendi" disabled={loading} className={inputClass(fieldErrors.postnom)} />
-              <FieldError message={fieldErrors.postnom} />
+              <FieldError name="postnom" message={fieldErrors.postnom} />
             </div>
 
             <div>
               <label htmlFor="prenom" className={labelClass}>Prénom <Required /></label>
-              <input id="prenom" name="prenom" type="text" value={form.prenom} onChange={onChange}
+              <input id="prenom" name="prenom" {...erreur('prenom')} type="text" value={form.prenom} onChange={onChange}
                 placeholder="Ex. Jean" disabled={loading} className={inputClass(fieldErrors.prenom)} />
-              <FieldError message={fieldErrors.prenom} />
+              <FieldError name="prenom" message={fieldErrors.prenom} />
             </div>
 
             <div>
               <label htmlFor="sexe" className={labelClass}>Sexe <Required /></label>
-              <select id="sexe" name="sexe" value={form.sexe} onChange={onChange}
+              <select id="sexe" name="sexe" {...erreur('sexe')} value={form.sexe} onChange={onChange}
                 disabled={loading} className={inputClass(fieldErrors.sexe)}>
                 <option value="">Sélectionner le sexe</option>
                 <option value="M">Masculin</option>
                 <option value="F">Féminin</option>
               </select>
-              <FieldError message={fieldErrors.sexe} />
+              <FieldError name="sexe" message={fieldErrors.sexe} />
             </div>
 
             <div>
               <label htmlFor="dateNaissance" className={labelClass}>Date de naissance <Required /></label>
               <div className="relative">
                 <CalendarDays size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input id="dateNaissance" name="dateNaissance" type="date" value={form.dateNaissance} onChange={onChange}
+                <input id="dateNaissance" name="dateNaissance" {...erreur('dateNaissance')} type="date" value={form.dateNaissance} onChange={onChange}
                   max={maxBirthDate()} disabled={loading} className={`${inputClass(fieldErrors.dateNaissance)} pl-10`} />
               </div>
-              <FieldError message={fieldErrors.dateNaissance} />
+              <FieldError name="dateNaissance" message={fieldErrors.dateNaissance} />
             </div>
 
             {classes && (
               <div className="sm:col-span-2">
                 <label htmlFor="classe_id" className={labelClass}>Classe <Required /></label>
-                <select id="classe_id" name="classe_id" value={form.classe_id || ''} onChange={onChange}
+                <select id="classe_id" name="classe_id" {...erreur('classe_id')} value={form.classe_id || ''} onChange={onChange}
                   disabled={loading} className={inputClass(fieldErrors.classe_id)}>
                   <option value="">Sélectionner une classe</option>
                   {classes.map((c) => (
@@ -136,7 +163,7 @@ export default function StudentForm({
                 {classes.length === 0 && (
                   <p className="mt-1.5 text-xs text-amber-600">Aucune classe enregistrée. Créez d'abord une classe dans la section « Classes ».</p>
                 )}
-                <FieldError message={fieldErrors.classe_id} />
+                <FieldError name="classe_id" message={fieldErrors.classe_id} />
               </div>
             )}
           </div>
@@ -151,11 +178,11 @@ export default function StudentForm({
             <label htmlFor="adresse" className={labelClass}>Adresse <Required /></label>
             <div className="relative">
               <MapPin size={18} className="pointer-events-none absolute left-3.5 top-3 text-slate-400" />
-              <textarea id="adresse" name="adresse" rows="3" value={form.adresse} onChange={onChange}
+              <textarea id="adresse" name="adresse" {...erreur('adresse')} rows="3" value={form.adresse} onChange={onChange}
                 placeholder="Ex. Avenue Kasa-Vubu, Lubumbashi" disabled={loading}
                 className={`${inputClass(fieldErrors.adresse)} resize-none pl-10`} />
             </div>
-            <FieldError message={fieldErrors.adresse} />
+            <FieldError name="adresse" message={fieldErrors.adresse} />
           </div>
         </section>
 
@@ -168,17 +195,21 @@ export default function StudentForm({
             className={`relative mt-6 flex cursor-pointer flex-col items-center justify-center rounded-md border-2 border-dashed p-8 text-center transition ${
               fieldErrors.photo ? 'border-rose-300 bg-rose-50' : 'border-slate-200 hover:border-navy hover:bg-slate-50'
             }`}>
-            <div className="flex h-11 w-11 items-center justify-center rounded-md border border-slate-200 bg-white text-navy">
-              <ImagePlus size={20} />
-            </div>
+            {photoVisible ? (
+              <img src={photoActuelle} onError={() => setPhotoKo(photoActuelle)} alt="Photo actuelle" className="h-20 w-20 rounded-full object-cover" />
+            ) : (
+              <div className="flex h-11 w-11 items-center justify-center rounded-md border border-slate-200 bg-white text-navy">
+                <ImagePlus size={20} />
+              </div>
+            )}
             <p className="mt-3 text-sm font-medium text-slate-900">
-              {form.photo ? form.photo.name : 'Sélectionner une photo'}
+              {form.photo ? form.photo.name : photoVisible ? 'Changer la photo' : 'Sélectionner une photo'}
             </p>
             <p className="mt-1 text-xs text-slate-500">JPG, JPEG, PNG ou WEBP — maximum 2 Mo</p>
-            <input id="photo" name="photo" type="file" accept=".jpg,.jpeg,.png,.webp"
+            <input id="photo" name="photo" {...erreur('photo')} type="file" accept=".jpg,.jpeg,.png,.webp"
               onChange={onChange} className="sr-only" disabled={loading} />
           </label>
-          <FieldError message={fieldErrors.photo} />
+          <FieldError name="photo" message={fieldErrors.photo} />
         </section>
 
         {/* Actions */}
