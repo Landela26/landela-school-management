@@ -19,6 +19,7 @@ class IndexAttendanceRequest extends FormRequest
             'class_id' => ['sometimes', 'integer', Rule::exists('classes', 'id_classe')],
             'classe' => ['sometimes', 'string', Rule::exists('classes', 'nom_classe')],
             'statut' => ['sometimes', 'string', Rule::in(['present', 'absent', 'retard'])],
+            'id_eleve' => ['sometimes', 'integer', 'min:1'],
             'page' => ['sometimes', 'integer', 'min:1'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
         ];
@@ -33,6 +34,8 @@ class IndexAttendanceRequest extends FormRequest
             'classe.string' => 'Le nom de la classe doit être une chaîne de caractères.',
             'classe.exists' => "La classe sélectionnée n'existe pas.",
             'statut.in' => 'Le statut doit être présent, absent ou retard.',
+            'id_eleve.integer' => "L'identifiant de l'élève doit être un entier.",
+            'id_eleve.min' => "L'identifiant de l'élève doit être un entier positif.",
             'page.integer' => 'Le numéro de page doit être un entier.',
             'page.min' => 'Le numéro de page doit être supérieur ou égal à 1.',
             'per_page.integer' => "Le nombre d'éléments par page doit être un entier.",

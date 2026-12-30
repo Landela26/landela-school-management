@@ -459,10 +459,13 @@ Paramètres query :
 | `class_id` | entier | ID existant dans `classes` |
 | `classe` | string | Nom exact d’une classe existante |
 | `statut` | string | `present`, `absent` ou `retard` |
+| `id_eleve` | entier | historique d’un seul élève |
 | `page` | entier | minimum `1`, défaut `1` |
 | `per_page` | entier | de `1` à `100`, défaut `20` |
 
-`class_id` est préférable à `classe`. Si les deux sont fournis, le filtre par ID est utilisé. Le résultat est trié par date/heure puis ID décroissants.
+`class_id` est préférable à `classe`. Si les deux sont fournis, le filtre par ID est utilisé. Le résultat est trié par date/heure puis ID décroissants. Une page au-delà de la dernière renvoie la dernière.
+
+Les filtres de classe portent sur la classe **actuelle** de l’élève (élèves supprimés compris), alors que `classe_snapshot` est celle du jour du pointage. `date`, `heure` et `date_heure` sont à l’heure de l’école (`APP_TIMEZONE`).
 
 Réponse `200` :
 
