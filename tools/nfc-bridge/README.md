@@ -33,11 +33,11 @@ D'après le diagramme d'activité « Pointage par carte NFC » :
 | `201`, `statut_presence = retard` | **RETARD** + nom (classe) | orange | 2 |
 | `201`, `statut_presence = absent` | **ABSENT** + nom (classe) | rouge | 3 |
 | `404` | **CARTE INCONNUE** | rouge | 3 |
-| `409` | **DÉJÀ ENREGISTRÉ** | rouge | 3 |
-| `401` | **CLÉ REFUSÉE** (clé invalide ou expirée) | rouge | 3 |
+| `409` | **DÉJÀ ENREGISTRÉ** | orange | 1 long (1 s) |
+| `401` | **CLÉ REFUSÉE** (clé invalide ou expirée) | rouge | rapides (2 s) |
 | `422` | **REQUÊTE REFUSÉE** + premier message d'erreur | rouge | 3 |
-| Pas de réponse (serveur éteint, réseau coupé, délai dépassé) | **SERVEUR INJOIGNABLE** | rouge | 3 |
-| Autre code (`500`…) | **ERREUR SERVEUR (code)** | rouge | 3 |
+| Pas de réponse (serveur éteint, réseau coupé, délai dépassé) | **SERVEUR INJOIGNABLE** | rouge | rapides (2 s) |
+| Autre code (`500`…) | **ERREUR SERVEUR (code)** | rouge | rapides (2 s) |
 
 Le signal est envoyé **directement au lecteur**, après la réponse : il fonctionne même si la carte a déjà été retirée. Pendant que le pont tourne, le bip automatique du lecteur à la détection est coupé, pour éviter un bip de trop. Il est rétabli à l'arrêt (Ctrl+C).
 

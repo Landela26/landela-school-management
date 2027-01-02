@@ -37,6 +37,8 @@ SIGNAUX = {
     'vert': bytes([0xFF, 0x00, 0x40, 0xA8, 0x04, 0x02, 0x02, 0x01, 0x01]),    # vert, 1 bip
     'orange': bytes([0xFF, 0x00, 0x40, 0xFC, 0x04, 0x02, 0x02, 0x02, 0x01]),  # orange, 2 bips
     'rouge': bytes([0xFF, 0x00, 0x40, 0x54, 0x04, 0x02, 0x02, 0x03, 0x01]),   # rouge, 3 bips
+    'deja': bytes([0xFF, 0x00, 0x40, 0xFC, 0x04, 0x0A, 0x02, 0x01, 0x01]),    # orange, 1 bip long (1 s)
+    'panne': bytes([0xFF, 0x00, 0x40, 0x54, 0x04, 0x01, 0x01, 0x0A, 0x01]),   # rouge, bips rapides (2 s)
 }
 # ACR122U : bip automatique à la détection d'une carte (coupé pendant que le pont
 # tourne, car chaque résultat a son propre signal ; rétabli à l'arrêt).
@@ -258,20 +260,21 @@ def interpreter(code, data) -> tuple[str, str, str]:
     if code == 404:
         return 'rouge', 'CARTE INCONNUE', message or 'Carte inconnue ou désactivée.'
     if code == 409:
-        return 'rouge', 'DÉJÀ ENREGISTRÉ', message or 'Déjà pointé aujourd’hui.'
+        return 'deja', 'DÉJÀ ENREGISTRÉ', message or 'Déjà pointé aujourd’hui.'
     if code == 401:
-        return 'rouge', 'CLÉ REFUSÉE', 'La clé d’accès est invalide ou expirée (voir config.ini).'
+        return 'panne', 'CLÉ REFUSÉE', 'La clé d’accès est invalide ou expirée (voir config.ini).'
     if code == 422:
         erreurs = (data or {}).get('errors') or {}
         premier = next(iter(erreurs.values()), [message])
         return 'rouge', 'REQUÊTE REFUSÉE', (premier[0] if premier else message)
     if code is None:
-        return 'rouge', 'SERVEUR INJOIGNABLE', message
-    return 'rouge', f'ERREUR SERVEUR ({code})', message
+        return 'panne', 'SERVEUR INJOIGNABLE', message
+    return 'panne', f'ERREUR SERVEUR ({code})', message
 
 
 # --- Affichage ----------------------------------------------------------------
-COULEURS = {'vert': '\033[92m', 'orange': '\033[93m', 'rouge': '\033[91m'}
+COULEURS = {'vert': '\033[92m', 'orange': '\033[93m', 'rouge': '\033[91m',
+            'deja': '\033[93m', 'panne': '\033[91m'}
 FIN = '\033[0m'
 
 
